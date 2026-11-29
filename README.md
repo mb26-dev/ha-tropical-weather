@@ -8,7 +8,7 @@ Monsoon downpours · heat stress · thunderstorms · cyclones · tides · and wh
 <p align="center">
   <a href="https://github.com/hacs/integration"><img src="https://img.shields.io/badge/HACS-Default-41BDF5.svg" alt="HACS Default"></a>
   <img src="https://img.shields.io/badge/Home%20Assistant-2024.1%2B-03a9f4" alt="Home Assistant 2024.1+">
-  <a href="https://github.com/mb26-dev/ha-tropical-weather/releases"><img src=".github/badge-release.svg" alt="Release v1.5.6"></a>
+  <a href="https://github.com/mb26-dev/ha-tropical-weather/releases"><img src=".github/badge-release.svg" alt="Release v1.5.7"></a>
   <img src="https://img.shields.io/badge/languages-19-d4af37" alt="19 languages">
   <a href="https://ko-fi.com/mb26dev"><img src="https://img.shields.io/badge/Ko--fi-Buy%20me%20a%20coffee-FF5E5B?logo=ko-fi&logoColor=white" alt="Buy me a coffee on Ko-fi"></a>
 </p>
@@ -172,6 +172,7 @@ radar_card:
 | `show_week` | `true` | Week strip above the tabs. |
 | `insights` | `true` | Day planner row (paws, best time, laundry, mosquitoes). |
 | `show_hours` | `24` | Hours in the hourly chart. |
+| `show_hours_compact` | `3` | Hours shown on narrow cards (below 520 px, e.g. phones): big columns with time, icon, temperature, rain probability and amount instead of the chart. 1 to 6. |
 | `asset_path` | – | Folder with an alternative icon and background pack, see below. |
 
 ### Observed weather from cameras

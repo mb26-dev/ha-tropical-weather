@@ -4,7 +4,7 @@
  * A weather card built for the tropics: monsoon, heat, cyclones, thunderstorms,
  * tides and what the weather means for your day. MIT License.
  */
-const TWC_VERSION = "1.5.6";
+const TWC_VERSION = "1.5.7";
 
 /*__I18N__*/
 let LANG = "en";
@@ -230,6 +230,7 @@ class TropicalWeatherCard extends HTMLElement {
       tide: null,
       sun: "sun.sun",
       show_hours: 24,
+      show_hours_compact: 3,
       tropical_mode: true,
       climate: "auto",
       show_week: true,
@@ -874,6 +875,25 @@ class TropicalWeatherCard extends HTMLElement {
   _hourlyView(hourly) {
     if (!hourly || !hourly.length) return `<div class="empty">${T("loading")}</div>`;
     const now = Date.now();
+    const cwNow = this._cw || (this._root && this._root.content.clientWidth) || 0;
+    // phone width: a few big hour columns instead of a 24 h chart squeezed to unreadable labels
+    if (cwNow && cwNow < 520) {
+      const n = clamp(Math.round(num(this._config.show_hours_compact) ?? 3), 1, 6);
+      const hc = hourly.filter((x) => Date.parse(x.datetime) + 3600000 > now).slice(0, n);
+      return `<div class="hrs" style="--n:${hc.length}">` + hc.map((x, i) => {
+        const t = Date.parse(x.datetime);
+        const pp = clamp(num(x.precipitation_probability) || 0, 0, 100), mm = num(x.precipitation) || 0, tp = num(x.temperature);
+        const ic = resolveWeatherIcon(x.condition, { precipitationRate: mm, uvIndex: num(x.uv_index) || 0, apparentTemp: num(x.apparent_temperature) || 0, windSpeed: num(x.wind_speed) || 0, tropicalMode: this._config.tropical_mode, heatFrom: this._heatFrom() });
+        return `<div class="hr${i === 0 ? " now" : ""}">
+          <span class="hh">${i === 0 ? T("now") : esc(this._fmtHour(new Date(t)))}</span>
+          <img class="hic" src="${esc(this._iconUrl(nightIcon(ic, this._nightAt(t + 1800000))))}" alt="">
+          <b class="ht">${tp !== null ? Math.round(tp) + "°" : "–"}</b>
+          <span class="hpv${pp >= 50 ? " wet" : ""}">💧 ${Math.round(pp)}%</span>
+          <span class="hbar"><i style="width:${pp}%"></i></span>
+          <span class="hmm">${mm >= 0.1 ? mm.toFixed(1) + " mm" : "&nbsp;"}</span>
+        </div>`;
+      }).join("") + `</div>`;
+    }
     const h = hourly.filter((x) => Date.parse(x.datetime) + 3600000 > now).slice(0, this._config.show_hours);
     const W = 600, H = 170, pl = 6, pr = 6, top = 30, base = 120;
     const cw = (W - pl - pr) / h.length;
@@ -1260,6 +1280,17 @@ TropicalWeatherCard.styles = `
   .tabs button.on { color: var(--gold); border-bottom-color: var(--gold); }
   .body { padding: 10px 14px 14px; }
   svg.hourly, svg.tide { width: 100%; display: block; }
+  .hrs { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 8px; margin: 4px 0 2px; }
+  .hr { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 10px 4px 8px; border-radius: 12px; background: rgba(255,255,255,.04); }
+  .hr.now { background: rgba(255,193,7,.08); box-shadow: inset 0 0 0 1px rgba(255,193,7,.25); }
+  .hh { font-size: 14px; color: #b9b9bf; font-weight: 600; }
+  .hic { width: 46px; height: 46px; }
+  .ht { font-size: 22px; font-weight: 700; color: #f2f2f4; line-height: 1.1; }
+  .hpv { font-size: 15px; color: #7fb3d5; font-weight: 600; }
+  .hpv.wet { color: #4fc3f7; }
+  .hbar { width: 80%; height: 6px; border-radius: 3px; background: rgba(255,255,255,.08); overflow: hidden; }
+  .hbar i { display: block; height: 100%; border-radius: 3px; background: #4fc3f7; }
+  .hmm { font-size: 12.5px; color: #9ecbe6; min-height: 15px; }
   .lbl { fill: #8c8c92; font-size: 11px; text-anchor: middle; }
   .tv { fill: #e8e8ea; font-size: 11.5px; text-anchor: middle; font-weight: 500; }
   .pv { fill: #4fc3f7; font-size: 10.5px; text-anchor: middle; }
