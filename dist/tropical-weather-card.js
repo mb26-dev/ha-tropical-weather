@@ -4,7 +4,7 @@
  * A weather card built for the tropics: monsoon, heat, cyclones, thunderstorms,
  * tides and what the weather means for your day. MIT License.
  */
-const TWC_VERSION = "1.5.7";
+const TWC_VERSION = "1.5.8";
 
 // ---------- Translations ----------
 // Compact source: every language lists its strings in the order of the *_KEYS arrays below.
@@ -400,7 +400,7 @@ function resolveWeatherIcon(condition, metrics = {}) {
   if (tropicalMode) {
     if (windSpeed >= 63 || condition === "exceptional") return "tropical-cyclone";
     if ((condition === "pouring" || condition === "rainy") && precipitationRate >= 12) return "tropical-monsoon";
-    if ((condition === "sunny" || condition === "partlycloudy") && (uvIndex >= 9 || apparentTemp >= heatFrom)) return "tropical-heat";
+    if (condition === "sunny" && (uvIndex >= 9 || apparentTemp >= heatFrom)) return "tropical-heat"; // clear sky only: under clouds the heat stays in "feels like" and the sky stays as observed
   }
   return WX_ICONS[condition] ? condition : "partlycloudy";
 }
