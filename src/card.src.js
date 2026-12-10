@@ -448,7 +448,7 @@ class TropicalWeatherCard extends HTMLElement {
     // what is seen outside beats every model for the current hour
     const obs = this._isNowHour(x) && this._observed();
     if (!obs && this._isNowHour(x) && this._gaugeDry()) return { ...res, votes: 0, frac: 0, mm: 0, thunder: false, observed: true };
-    if (obs) return { ...res, votes: obs.wet ? res.n : 0, frac: obs.wet ? 1 : 0, mm: obs.wet ? Math.max(res.mm, obs.cond === "pouring" ? 5 : 1) : 0, thunder: obs.wet && res.thunder, observed: true };
+    if (obs) return { ...res, votes: obs.wet ? res.n : 0, frac: obs.wet ? 1 : 0, mm: obs.wet ? (obs.src === "gauge" ? obs.val : Math.max(res.mm, obs.cond === "pouring" ? 5 : 1)) : 0, thunder: obs.wet && res.thunder, observed: true };
     return res;
   }
 
