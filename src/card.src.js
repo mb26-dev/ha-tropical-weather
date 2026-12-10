@@ -4,7 +4,7 @@
  * A weather card built for the tropics: monsoon, heat, cyclones, thunderstorms,
  * tides and what the weather means for your day. MIT License.
  */
-const TWC_VERSION = "1.5.8";
+const TWC_VERSION = "1.6.0";
 
 /*__I18N__*/
 let LANG = "en";
@@ -257,6 +257,10 @@ class TropicalWeatherCard extends HTMLElement {
       alert_max_age: 24,
       rain_consensus: true,
       observed_condition: null,
+      rain_rate: null,
+      illuminance: null,
+      illuminance_factor: 120,
+      illuminance_max: null,
       dengue: null,
     }, config);
     if (typeof this._config.alerts === "string") this._config.alerts = [this._config.alerts];
@@ -275,7 +279,7 @@ class TropicalWeatherCard extends HTMLElement {
     this._hass = hass;
     if (first || this._subscribedTo !== this._subKey()) this._subscribe();
     const c = this._config;
-    const ids = [...c.sources, c.temperature, c.humidity, c.tide, c.sun, c.sea_temperature, c.pressure, c.pressure_trend, c.lightning_distance, c.lightning_counter, c.lightning_azimuth, c.cyclone, c.wind_gust, c.observed_condition, c.dengue, ...this._alertIds()].filter(Boolean);
+    const ids = [...c.sources, c.temperature, c.humidity, c.tide, c.sun, c.sea_temperature, c.pressure, c.pressure_trend, c.lightning_distance, c.lightning_counter, c.lightning_azimuth, c.cyclone, c.wind_gust, c.observed_condition, c.rain_rate, c.illuminance, c.dengue, ...this._alertIds()].filter(Boolean);
     if (this._radarEl) this._radarEl.hass = hass;
     this._trackLightning(first);
     const key = ids.map((id) => { const s = hass.states[id]; return s ? s.last_updated + s.state : "x"; }).join("|");
@@ -320,6 +324,82 @@ class TropicalWeatherCard extends HTMLElement {
   // observed weather right now (e.g. a camera check written into an input_select / sensor with
   // weather condition states); null when not set, unknown or (with a timestamp or observed_max_age) too old
   _observed() {
+    const rate = this._gaugeRate();
+    if (rate !== null && rate >= 0.2) return { cond: rate >= 10 ? "pouring" : "rainy", wet: true, src: "gauge", val: rate };
+    const cam = this._cameraObs();
+    const lux = this._luxSky();
+    // without a rain gauge the camera is the only rain observer, so its rain beats the light sensor
+    if (cam && cam.wet && rate === null) return { ...cam, src: "camera" };
+    if (lux) return { cond: lux.cond, wet: false, src: "light", val: lux.lux };
+    // a rain gauge reading 0 overrules rain the camera thinks it sees (dew, mist, drops on the lens)
+    if (cam) return cam.wet ? { cond: "cloudy", wet: false, src: "camera" } : { ...cam, src: "camera" };
+    return null;
+  }
+
+  // true when a rain gauge is set and reads no rain: the current hour is dry whatever the models say
+  _gaugeDry() { const r = this._gaugeRate(); return r !== null && r < 0.2; }
+
+  // rain rate in mm/h from the rain_rate option: a rate sensor (mm/h) is used as it is; an
+  // accumulating sensor (mm, e.g. rain today) gives its increase over the last 15 minutes x 4
+  _gaugeRate() {
+    const id = this._config.rain_rate;
+    const st = id && this._state(id);
+    const v = st ? num(st.state) : null;
+    if (v === null) return null;
+    const unit = String(st.attributes.unit_of_measurement || "");
+    if (/\/\s*h$|\/h$|per hour/i.test(unit) || st.attributes.device_class === "precipitation_intensity") return Math.max(v, 0);
+    const pts = this._history(id, 15);
+    if (!pts) return null;
+    const first = pts.length ? pts[0].v : v;
+    const rise = v >= first ? v - first : v; // a daily total that reset in between
+    return Math.max(rise, 0) * 4;
+  }
+
+  // sky from an outdoor light sensor: the 10-minute mean against the clear-sky illuminance for the
+  // current sun elevation (Haurwitz irradiance x illuminance_factor lux per W/m2). Only by day
+  // (sun above 10 deg); a sensor at its maximum (illuminance_max) counts as full sun.
+  _luxSky() {
+    const c = this._config;
+    const id = c.illuminance;
+    const st = id && this._state(id);
+    const now = st ? num(st.state) : null;
+    if (now === null) return null;
+    const { lat, lon } = this._geo();
+    const elev = sunElevation(Date.now(), lat, lon);
+    if (elev < 10) return null;
+    const pts = this._history(id, 10);
+    const vals = (pts || []).map((p) => p.v).concat([now]);
+    const lux = vals.reduce((a, b) => a + b, 0) / vals.length;
+    if (!(lux >= 200)) return null; // even a dark monsoon sky gives a few thousand lux by day: less is a covered or faulty sensor
+    const max = num(c.illuminance_max);
+    const clear = irradiance(elev, 0) * (num(c.illuminance_factor) || 120);
+    const ratio = max && lux >= 0.97 * max ? 1 : lux / clear;
+    return { lux, ratio, cond: ratio >= 0.65 ? "sunny" : ratio >= 0.35 ? "partlycloudy" : "cloudy" };
+  }
+
+  // numeric history of an entity over the last minutes, cached for a minute; null until loaded
+  _history(id, minutes) {
+    this._hist = this._hist || {};
+    const key = id + "|" + minutes;
+    const h = this._hist[key];
+    if (!h || (Date.now() - h.at > 60000 && !h.busy)) {
+      const start = new Date(Date.now() - minutes * 60000).toISOString();
+      const entry = { at: Date.now(), busy: true, pts: h ? h.pts : null };
+      this._hist[key] = entry;
+      this._hass.callApi("GET", `history/period/${encodeURIComponent(start)}?filter_entity_id=${encodeURIComponent(id)}&minimal_response&no_attributes`)
+        .then((res) => {
+          const rows = Array.isArray(res) && Array.isArray(res[0]) ? res[0] : [];
+          entry.pts = rows.map((r) => ({ t: Date.parse(r.last_changed || r.last_updated), v: num(r.state) })).filter((p) => p.v !== null);
+          entry.busy = false;
+          this._render();
+        })
+        .catch(() => { entry.busy = false; entry.pts = entry.pts || []; });
+    }
+    return this._hist[key].pts;
+  }
+
+  // the camera / observation entity (observed_condition)
+  _cameraObs() {
     const id = this._config.observed_condition;
     const st = id && this._state(id);
     if (!st) return null;
@@ -341,6 +421,14 @@ class TropicalWeatherCard extends HTMLElement {
   }
 
   // true when a forecast entry covers the current moment
+  // where the condition shown in the hero comes from
+  _srcLine(obs) {
+    if (!obs) return esc(T("src_model"));
+    if (obs.src === "gauge") return `<span class="gold">●</span> ${esc(T("src_gauge"))} · ${obs.val.toFixed(1)} mm/h`;
+    if (obs.src === "light") return `<span class="gold">●</span> ${esc(T("src_light"))} · ${obs.val >= 1000 ? Math.round(obs.val / 1000) + " klx" : Math.round(obs.val) + " lx"}`;
+    return `<span class="gold">●</span> ${esc(T("src_camera"))}`;
+  }
+
   _isNowHour(x) { const t = Date.parse(x.datetime); return t <= Date.now() && Date.now() < t + 3600000; }
 
   // rain votes of all models for the hour of a main-forecast entry: a model votes "rain" with a
@@ -359,6 +447,7 @@ class TropicalWeatherCard extends HTMLElement {
     const res = { votes, n: entries.length, frac: votes / entries.length, mm: mid, thunder: entries.some((e) => String(e.condition).startsWith("lightning")) };
     // what is seen outside beats every model for the current hour
     const obs = this._isNowHour(x) && this._observed();
+    if (!obs && this._isNowHour(x) && this._gaugeDry()) return { ...res, votes: 0, frac: 0, mm: 0, thunder: false, observed: true };
     if (obs) return { ...res, votes: obs.wet ? res.n : 0, frac: obs.wet ? 1 : 0, mm: obs.wet ? Math.max(res.mm, obs.cond === "pouring" ? 5 : 1) : 0, thunder: obs.wet && res.thunder, observed: true };
     return res;
   }
@@ -808,7 +897,8 @@ class TropicalWeatherCard extends HTMLElement {
       return { text: `${lead} · ${T("until", { t: t1 })} · ${T("models_agree", { n: most, m })} · ${mm.toFixed(1)} mm`, cls: most / m >= 0.75 ? "warn" : "info", icon: ic };
     }
     const obs = this._observed();
-    const p = h.map((x) => (obs && this._isNowHour(x) ? (obs.wet ? 100 : 0) : (num(x.precipitation_probability) || 0)));
+    const dry = !obs && this._gaugeDry();
+    const p = h.map((x) => (obs && this._isNowHour(x) ? (obs.wet ? 100 : 0) : dry && this._isNowHour(x) ? 0 : (num(x.precipitation_probability) || 0)));
     const start = p.slice(0, 12).findIndex((v) => v >= 50);
     if (start === -1) {
       const mx = Math.max(...p.slice(0, 12));
@@ -1170,7 +1260,7 @@ class TropicalWeatherCard extends HTMLElement {
     }
     this._root.overlay.innerHTML = `
         <div class="htop">
-          <div class="hl">${this._icon(nightIcon(heroIcon, !sun.up), 64)}<div><div class="place">${esc(name)}</div><div class="cond">${((k) => { const v = T("cond." + k); return v.startsWith("cond.") ? esc(k) : v; })(heroIcon !== cond && heroIcon.startsWith("tropical") ? heroIcon : cond)}${obsNow ? ` <span class="gold odot" title="${T("measured")}">●</span>` : ""}</div>${wid !== c.weather ? `<div class="fb">↺ ${esc((w.attributes && w.attributes.friendly_name) || wid)}</div>` : ""}</div></div>
+          <div class="hl">${this._icon(nightIcon(heroIcon, !sun.up), 64)}<div><div class="place">${esc(name)}</div><div class="cond">${((k) => { const v = T("cond." + k); return v.startsWith("cond.") ? esc(k) : v; })(heroIcon !== cond && heroIcon.startsWith("tropical") ? heroIcon : cond)}${obsNow ? ` <span class="gold odot" title="${T("measured")}">●</span>` : ""}</div><div class="osrc">${this._srcLine(obsNow)}</div>${wid !== c.weather ? `<div class="fb">↺ ${esc((w.attributes && w.attributes.friendly_name) || wid)}</div>` : ""}</div></div>
           <div class="sunbox">${sun.up ? "☀︎ ↓" : "☀︎ ↑"} ${this._fmtTime(new Date(sun.up ? sun.set : sun.rise))}<br><span>${dl}</span></div>
         </div>
         <div class="hbot">
@@ -1311,6 +1401,8 @@ TropicalWeatherCard.styles = `
   .rng b { position: absolute; top: 50%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px rgba(20,20,22,.8), 0 0 6px rgba(255,255,255,.7); }
   .msr { font-size: 11px; color: var(--gold); margin-top: 2px; }
   .fb { font-size: 11px; opacity: .75; margin-top: 2px; }
+  .osrc { font-size: 11px; opacity: .7; margin-top: 2px; }
+  .osrc .gold { font-size: 8px; vertical-align: middle; }
   .hhum { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
   .hhum b { font-weight: 600; }
   .hhum .gold { font-size: 9px; }

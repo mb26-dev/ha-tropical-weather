@@ -4,7 +4,7 @@
  * A weather card built for the tropics: monsoon, heat, cyclones, thunderstorms,
  * tides and what the weather means for your day. MIT License.
  */
-const TWC_VERSION = "1.5.8";
+const TWC_VERSION = "1.6.0";
 
 // ---------- Translations ----------
 // Compact source: every language lists its strings in the order of the *_KEYS arrays below.
@@ -16,7 +16,7 @@ const I18N_KEYS = {
   uv: ["low", "moderate", "high", "very_high", "extreme"],
   trend: ["steady", "falling", "falling_fast", "rising", "rising_fast"],
   tab: ["hourly", "daily", "tide", "sources", "radar"],
-  extra: ["paws", "paws_ok", "paws_hot", "paws_danger", "walk_from", "best_time", "none_today", "laundry", "dries_until", "dries_all_day", "laundry_bad", "tomorrow", "mosquitoes", "bites", "storm_approach", "storm_away", "storm_steady", "stay_inside", "bites_now", "next_peak", "warning", "valid_until", "sev_extreme", "sev_severe", "sev_moderate", "sev_minor", "more_alerts", "details", "models_agree", "showers_possible", "dengue", "dg_low", "dg_normal", "dg_elevated", "dg_high"],
+  extra: ["paws", "paws_ok", "paws_hot", "paws_danger", "walk_from", "best_time", "none_today", "laundry", "dries_until", "dries_all_day", "laundry_bad", "tomorrow", "mosquitoes", "bites", "storm_approach", "storm_away", "storm_steady", "stay_inside", "bites_now", "next_peak", "warning", "valid_until", "sev_extreme", "sev_severe", "sev_moderate", "sev_minor", "more_alerts", "details", "models_agree", "showers_possible", "dengue", "dg_low", "dg_normal", "dg_elevated", "dg_high", "src_gauge", "src_light", "src_camera", "src_model"],
   flat: ["loading", "no_rain", "rain_now", "rain_from", "until", "approx", "beyond_24h", "peak", "temperature", "wind", "humidity", "pressure", "measured", "local", "agree", "now", "today", "rain_probability", "gust", "no_tide", "rising", "falling", "high", "low", "high_tide", "low_tide", "entity_missing", "weather", "daylight_left", "to_sunrise", "sources_note", "feels_like", "heat_index", "mugginess", "uv_max", "lightning", "from", "strikes", "none_nearby", "sea", "water_temp", "tide", "km_away", "to_the", "radar_error", "next_24h", "max"],
 };
 
@@ -215,25 +215,25 @@ const I18N_SRC = {
 
 // v0.9 additions: tropical day insights and thunderstorm tracking (same order as I18N_KEYS.extra)
 const I18N_EXTRA = {
-  "en": ["Asphalt / paws", "OK for walks", "Hot – keep walks short", "Too hot for paws", "walks from {t}", "Best time outside", "No good window", "Laundry", "dries until {t}", "dries all day", "won't dry outside", "tomorrow", "Mosquitoes", "most bites {t}", "Thunderstorm approaching from {d} · overhead in ~{m} min", "moving away", "not moving closer", "Stay indoors until {t} (30/30 rule)", "Peak biting time now", "next peak {t}", "Weather warning", "until {t}", "Extreme", "Severe", "Moderate", "Advisory", "+{n} more", "Details", "{n} of {m} models", "Showers possible from {t}", "Dengue {p}: {l} · {n} cases in 4 weeks", "below normal", "normal", "elevated", "high"],
-  "de": ["Asphalt / Pfoten", "OK für Gassi", "Heiß – nur kurz raus", "Zu heiß für Pfoten", "Gassi ab {t}", "Beste Zeit draußen", "Kein gutes Fenster", "Wäsche", "trocknet bis {t}", "trocknet den ganzen Tag", "trocknet draußen nicht", "morgen", "Mücken", "meiste Stiche {t}", "Gewitter zieht aus {d} heran · in ca. {m} min hier", "zieht ab", "kommt nicht näher", "Drinnen bleiben bis {t} (30/30-Regel)", "Jetzt Hauptstechzeit", "nächste Stechzeit {t}", "Wetterwarnung", "bis {t}", "Extrem", "Unwetter", "Markant", "Hinweis", "+{n} weitere", "Details", "{n} von {m} Modellen", "Schauer möglich ab {t}", "Dengue {p}: {l} · {n} Fälle in 4 Wochen", "unter normal", "normal", "erhöht", "hoch"],
-  "th": ["ยางมะตอย / อุ้งเท้า", "พาเดินเล่นได้", "ร้อน – เดินสั้นๆ", "ร้อนเกินไปสำหรับอุ้งเท้า", "เดินเล่นได้ตั้งแต่ {t}", "ช่วงเวลาที่ดีที่สุดนอกบ้าน", "ไม่มีช่วงที่เหมาะ", "ตากผ้า", "แห้งได้ถึง {t}", "แห้งได้ทั้งวัน", "ตากข้างนอกไม่แห้ง", "พรุ่งนี้", "ยุง", "ยุงกัดมากช่วง {t}", "พายุฝนฟ้าคะนองกำลังเข้ามาจากทิศ {d} · ถึงในราว {m} นาที", "กำลังเคลื่อนออกไป", "ไม่ได้เข้าใกล้", "อยู่ในอาคารจนถึง {t} (กฎ 30/30)", "ตอนนี้ยุงกัดมาก", "ช่วงยุงกัดถัดไป {t}", "ประกาศเตือนภัย", "ถึง {t}", "รุนแรงมาก", "รุนแรง", "ปานกลาง", "แจ้งเตือน", "+{n} รายการ", "รายละเอียด", "{n} จาก {m} แบบจำลอง", "อาจมีฝนตั้งแต่ {t}", "ไข้เลือดออก {p}: {l} · {n} ราย ใน 4 สัปดาห์", "ต่ำกว่าปกติ", "ปกติ", "สูงกว่าปกติ", "สูง"],
-  "vi": ["Mặt đường / chân thú cưng", "Đi dạo được", "Nóng – chỉ đi ngắn", "Quá nóng cho chân", "đi dạo từ {t}", "Thời điểm ra ngoài tốt nhất", "Không có khung giờ tốt", "Phơi đồ", "khô đến {t}", "khô cả ngày", "phơi ngoài không khô", "ngày mai", "Muỗi", "đốt nhiều nhất {t}", "Dông đang đến từ hướng {d} · tới đây sau ~{m} phút", "đang đi xa", "không tiến lại gần", "Ở trong nhà đến {t} (quy tắc 30/30)", "Đang là giờ muỗi đốt nhiều", "đợt đốt tiếp theo {t}", "Cảnh báo thời tiết", "đến {t}", "Cực kỳ nguy hiểm", "Nguy hiểm", "Trung bình", "Lưu ý", "+{n} cảnh báo khác", "Chi tiết", "{n}/{m} mô hình", "Có thể có mưa rào từ {t}", "Sốt xuất huyết {p}: {l} · {n} ca trong 4 tuần", "dưới mức thường", "bình thường", "tăng", "cao"],
-  "id": ["Aspal / kaki hewan", "Aman untuk jalan-jalan", "Panas – jalan singkat saja", "Terlalu panas untuk kaki", "jalan-jalan mulai {t}", "Waktu terbaik di luar", "Tidak ada waktu yang baik", "Jemuran", "kering sampai {t}", "kering seharian", "tidak akan kering di luar", "besok", "Nyamuk", "paling banyak gigitan {t}", "Badai petir mendekat dari {d} · tiba dalam ~{m} mnt", "menjauh", "tidak mendekat", "Tetap di dalam sampai {t} (aturan 30/30)", "Sekarang puncak gigitan", "puncak berikutnya {t}", "Peringatan cuaca", "hingga {t}", "Ekstrem", "Berat", "Sedang", "Imbauan", "+{n} lainnya", "Detail", "{n} dari {m} model", "Kemungkinan hujan mulai {t}", "DBD {p}: {l} · {n} kasus dalam 4 minggu", "di bawah normal", "normal", "meningkat", "tinggi"],
-  "ms": ["Asfalt / tapak kaki", "Selamat untuk berjalan", "Panas – jalan sekejap", "Terlalu panas untuk tapak kaki", "berjalan dari {t}", "Masa terbaik di luar", "Tiada masa yang sesuai", "Jemuran", "kering hingga {t}", "kering sepanjang hari", "tidak akan kering di luar", "esok", "Nyamuk", "paling banyak gigitan {t}", "Ribut petir menghampiri dari {d} · tiba dalam ~{m} min", "semakin menjauh", "tidak menghampiri", "Kekal di dalam hingga {t} (peraturan 30/30)", "Kini waktu puncak gigitan", "puncak seterusnya {t}", "Amaran cuaca", "hingga {t}", "Ekstrem", "Teruk", "Sederhana", "Nasihat", "+{n} lagi", "Butiran", "{n} daripada {m} model", "Kemungkinan hujan dari {t}", "Denggi {p}: {l} · {n} kes dalam 4 minggu", "bawah normal", "normal", "meningkat", "tinggi"],
-  "fil": ["Aspalto / paa", "Okay maglakad", "Mainit – saglit lang", "Masyadong mainit para sa paa", "lakad mula {t}", "Pinakamagandang oras sa labas", "Walang magandang oras", "Sampay", "tuyo hanggang {t}", "tuyo buong araw", "hindi matutuyo sa labas", "bukas", "Lamok", "pinakamaraming kagat {t}", "Paparating ang kulog at kidlat mula {d} · nandito sa ~{m} min", "papalayo", "hindi lumalapit", "Manatili sa loob hanggang {t} (30/30 rule)", "Rurok ng kagat ngayon", "susunod na rurok {t}", "Babala sa panahon", "hanggang {t}", "Matindi", "Malubha", "Katamtaman", "Abiso", "+{n} pa", "Detalye", "{n} sa {m} modelo", "Posibleng umulan mula {t}", "Dengue {p}: {l} · {n} kaso sa 4 linggo", "mas mababa sa normal", "normal", "tumataas", "mataas"],
-  "km": ["កៅស៊ូផ្លូវ / ជើងសត្វ", "ដើរលេងបាន", "ក្ដៅ – ដើរខ្លីៗ", "ក្ដៅពេកសម្រាប់ជើងសត្វ", "ដើរលេងចាប់ពី {t}", "ពេលល្អបំផុតនៅខាងក្រៅ", "គ្មានពេលល្អ", "ហាលខោអាវ", "ស្ងួតដល់ {t}", "ស្ងួតពេញមួយថ្ងៃ", "ហាលខាងក្រៅមិនស្ងួត", "ថ្ងៃស្អែក", "មូស", "ខាំច្រើនបំផុត {t}", "ផ្គររន្ទះកំពុងមកពីទិស {d} · មកដល់ប្រហែល {m} នាទី", "កំពុងរសាត់ចេញ", "មិនខិតមកជិត", "នៅក្នុងផ្ទះរហូតដល់ {t} (ច្បាប់ 30/30)", "ឥឡូវជាពេលមូសខាំខ្លាំង", "ពេលខាំខ្លាំងបន្ទាប់ {t}", "ការព្រមានអាកាសធាតុ", "ដល់ {t}", "ធ្ងន់ធ្ងរខ្លាំង", "ធ្ងន់ធ្ងរ", "មធ្យម", "ការជូនដំណឹង", "+{n} ទៀត", "ព័ត៌មានលម្អិត", "{n} ក្នុង {m} គំរូ", "អាចមានភ្លៀងចាប់ពី {t}", "គ្រុនឈាម {p}: {l} · {n} ករណីក្នុង 4 សប្ដាហ៍", "ទាបជាងធម្មតា", "ធម្មតា", "កើនឡើង", "ខ្ពស់"],
-  "lo": ["ຢາງປູທາງ / ຕີນສັດ", "ພາຍ່າງຫຼິ້ນໄດ້", "ຮ້ອນ – ຍ່າງສັ້ນໆ", "ຮ້ອນເກີນໄປສຳລັບຕີນ", "ຍ່າງຫຼິ້ນໄດ້ຕັ້ງແຕ່ {t}", "ເວລາທີ່ດີທີ່ສຸດຢູ່ນອກ", "ບໍ່ມີຊ່ວງທີ່ເໝາະ", "ຕາກເຄື່ອງ", "ແຫ້ງໄດ້ຮອດ {t}", "ແຫ້ງໄດ້ໝົດມື້", "ຕາກຂ້າງນອກບໍ່ແຫ້ງ", "ມື້ອື່ນ", "ຍຸງ", "ກັດຫຼາຍສຸດ {t}", "ພາຍຸຟ້າຮ້ອງກຳລັງມາຈາກທິດ {d} · ຮອດປະມານ {m} ນາທີ", "ກຳລັງເຄື່ອນອອກໄປ", "ບໍ່ໄດ້ເຂົ້າໃກ້", "ຢູ່ໃນເຮືອນຈົນຮອດ {t} (ກົດ 30/30)", "ຕອນນີ້ຍຸງກັດຫຼາຍ", "ຊ່ວງຍຸງກັດຕໍ່ໄປ {t}", "ແຈ້ງເຕືອນສະພາບອາກາດ", "ຮອດ {t}", "ຮຸນແຮງຫຼາຍ", "ຮຸນແຮງ", "ປານກາງ", "ແຈ້ງການ", "+{n} ລາຍການ", "ລາຍລະອຽດ", "{n} ຈາກ {m} ແບບຈຳລອງ", "ອາດມີຝົນຕັ້ງແຕ່ {t}", "ໄຂ້ເລືອດອອກ {p}: {l} · {n} ຄົນໃນ 4 ອາທິດ", "ຕ່ຳກວ່າປົກກະຕິ", "ປົກກະຕິ", "ເພີ່ມຂຶ້ນ", "ສູງ"],
-  "my": ["ကတ္တရာလမ်း / ခြေဖဝါး", "လမ်းလျှောက်ရန် အဆင်ပြေ", "ပူ – ခဏသာ လျှောက်ပါ", "ခြေဖဝါးအတွက် အလွန်ပူ", "{t} မှ လမ်းလျှောက်နိုင်", "အပြင်ထွက်ရန် အကောင်းဆုံးအချိန်", "သင့်တော်သောအချိန် မရှိ", "အဝတ်လှန်း", "{t} အထိ ခြောက်မည်", "တစ်နေကုန် ခြောက်မည်", "အပြင်တွင် မခြောက်ပါ", "မနက်ဖြန်", "ခြင်", "{t} တွင် အကိုက်အများဆုံး", "{d} မှ မိုးကြိုးမုန်တိုင်း လာနေသည် · ~{m} မိနစ်အတွင်း ရောက်မည်", "ဝေးသွားနေသည်", "နီးမလာပါ", "{t} အထိ အိမ်ထဲတွင်နေပါ (30/30 စည်းမျဉ်း)", "ယခု ခြင်ကိုက်အများဆုံးအချိန်", "နောက်ကိုက်ချိန် {t}", "ရာသီဥတု သတိပေးချက်", "{t} အထိ", "အလွန်ပြင်းထန်", "ပြင်းထန်", "အသင့်အတင့်", "အသိပေးချက်", "+{n} ခု ထပ်မံ", "အသေးစိတ်", "မော်ဒယ် {m} ခုအနက် {n} ခု", "{t} မှ မိုးရွာနိုင်", "သွေးလွန်တုပ်ကွေး {p}: {l} · ၄ ပတ်အတွင်း {n} ဦး", "ပုံမှန်အောက်", "ပုံမှန်", "မြင့်တက်", "မြင့်"],
-  "zh-Hans": ["沥青 / 爪垫", "适合遛狗", "炎热 – 短时散步", "对爪垫太烫", "{t} 起可遛狗", "最佳户外时段", "没有合适时段", "晾衣", "可晾干至 {t}", "全天可晾干", "户外晾不干", "明天", "蚊子", "叮咬高峰 {t}", "雷暴正从{d}方向逼近 · 约 {m} 分钟后到达", "正在远离", "未靠近", "请待在室内至 {t}（30/30 规则）", "现在是叮咬高峰", "下次高峰 {t}", "天气预警", "至 {t}", "特别严重", "严重", "较重", "提示", "另有 {n} 条", "详情", "{m} 个模型中 {n} 个", "{t} 起可能有阵雨", "登革热 {p}：{l} · 4周内 {n} 例", "低于常年", "正常", "偏高", "高"],
-  "zh-Hant": ["瀝青 / 腳掌", "適合遛狗", "炎熱 – 短時散步", "對腳掌太燙", "{t} 起可遛狗", "最佳戶外時段", "沒有合適時段", "晾衣", "可晾乾至 {t}", "全天可晾乾", "戶外晾不乾", "明天", "蚊子", "叮咬高峰 {t}", "雷暴正從{d}方向逼近 · 約 {m} 分鐘後到達", "正在遠離", "未靠近", "請待在室內至 {t}（30/30 規則）", "現在是叮咬高峰", "下次高峰 {t}", "天氣警報", "至 {t}", "極嚴重", "嚴重", "中度", "提示", "另有 {n} 則", "詳情", "{m} 個模型中 {n} 個", "{t} 起可能有陣雨", "登革熱 {p}：{l} · 4週內 {n} 例", "低於常年", "正常", "偏高", "高"],
-  "ja": ["路面 / 肉球", "散歩OK", "暑い – 短めに", "肉球には熱すぎ", "{t} から散歩可", "外出のベストタイム", "適した時間なし", "洗濯物", "{t} まで乾く", "一日中乾く", "外では乾かない", "明日", "蚊", "刺されやすい時間 {t}", "雷雨が{d}から接近中 · 約 {m} 分で到達", "遠ざかっています", "接近していません", "{t} まで屋内に（30/30ルール）", "今が刺されやすい時間", "次のピーク {t}", "気象警報", "{t} まで", "特別警報級", "警報級", "注意報級", "情報", "ほか {n} 件", "詳細", "{m}モデル中{n}", "{t} からにわか雨の可能性", "デング熱 {p}：{l} · 4週間で {n} 件", "平年以下", "平年並み", "やや多い", "多い"],
-  "ko": ["아스팔트 / 발바닥", "산책 가능", "더움 – 짧게 산책", "발바닥에 너무 뜨거움", "{t}부터 산책 가능", "외출하기 좋은 시간", "적당한 시간 없음", "빨래", "{t}까지 마름", "하루 종일 마름", "밖에서는 안 마름", "내일", "모기", "물림 최다 {t}", "뇌우가 {d} 방향에서 접근 중 · 약 {m}분 후 도달", "멀어지는 중", "접근하지 않음", "{t}까지 실내에 머무르세요 (30/30 규칙)", "지금 물림 최다 시간", "다음 최다 시간 {t}", "기상 특보", "{t}까지", "매우 심각", "심각", "보통", "안내", "외 {n}건", "자세히", "모델 {m}개 중 {n}개", "{t}부터 소나기 가능", "뎅기열 {p}: {l} · 4주간 {n}건", "평년 이하", "평년 수준", "증가", "높음"],
-  "hi": ["डामर / पंजे", "टहलने के लिए ठीक", "गर्म – छोटी सैर", "पंजों के लिए बहुत गर्म", "{t} से टहलें", "बाहर जाने का सबसे अच्छा समय", "कोई अच्छा समय नहीं", "कपड़े सुखाना", "{t} तक सूखेंगे", "पूरे दिन सूखेंगे", "बाहर नहीं सूखेंगे", "कल", "मच्छर", "सबसे ज़्यादा काटते हैं {t}", "{d} से आंधी-तूफ़ान आ रहा है · लगभग {m} मिनट में यहाँ", "दूर जा रहा है", "पास नहीं आ रहा", "{t} तक घर के अंदर रहें (30/30 नियम)", "अभी काटने का चरम समय", "अगला चरम समय {t}", "मौसम चेतावनी", "{t} तक", "अत्यंत गंभीर", "गंभीर", "मध्यम", "सलाह", "+{n} और", "विवरण", "{m} में से {n} मॉडल", "{t} से बौछारें संभव", "डेंगू {p}: {l} · 4 सप्ताह में {n} मामले", "सामान्य से कम", "सामान्य", "बढ़ा हुआ", "उच्च"],
-  "bn": ["পিচ রাস্তা / থাবা", "হাঁটার জন্য ঠিক আছে", "গরম – অল্প হাঁটুন", "থাবার জন্য খুব গরম", "{t} থেকে হাঁটা যাবে", "বাইরে যাওয়ার সেরা সময়", "ভালো সময় নেই", "কাপড় শুকানো", "{t} পর্যন্ত শুকাবে", "সারাদিন শুকাবে", "বাইরে শুকাবে না", "আগামীকাল", "মশা", "সবচেয়ে বেশি কামড়ায় {t}", "{d} দিক থেকে বজ্রঝড় এগিয়ে আসছে · প্রায় {m} মিনিটে পৌঁছাবে", "দূরে সরে যাচ্ছে", "কাছে আসছে না", "{t} পর্যন্ত ঘরে থাকুন (30/30 নিয়ম)", "এখন কামড়ের সর্বোচ্চ সময়", "পরবর্তী সর্বোচ্চ সময় {t}", "আবহাওয়া সতর্কতা", "{t} পর্যন্ত", "অত্যন্ত গুরুতর", "গুরুতর", "মাঝারি", "পরামর্শ", "+আরও {n}টি", "বিস্তারিত", "{m}টির মধ্যে {n}টি মডেল", "{t} থেকে বৃষ্টির সম্ভাবনা", "ডেঙ্গু {p}: {l} · ৪ সপ্তাহে {n}টি কেস", "স্বাভাবিকের নিচে", "স্বাভাবিক", "বেড়েছে", "উচ্চ"],
-  "ne": ["पिच सडक / पन्जा", "हिँडाउन ठीक", "गर्मी – छोटो हिँडाइ", "पन्जाका लागि धेरै तातो", "{t} बाट हिँडाउनुहोस्", "बाहिर जाने उत्तम समय", "राम्रो समय छैन", "लुगा सुकाउने", "{t} सम्म सुक्छ", "दिनभर सुक्छ", "बाहिर सुक्दैन", "भोलि", "लामखुट्टे", "सबैभन्दा बढी टोक्ने {t}", "{d} बाट चट्याङसहितको आँधी नजिकिँदैछ · करिब {m} मिनेटमा यहाँ", "टाढा जाँदैछ", "नजिक आउँदैन", "{t} सम्म भित्रै बस्नुहोस् (30/30 नियम)", "अहिले टोक्ने चरम समय", "अर्को चरम समय {t}", "मौसम चेतावनी", "{t} सम्म", "अत्यन्त गम्भीर", "गम्भीर", "मध्यम", "सूचना", "+{n} थप", "विवरण", "{m} मध्ये {n} मोडेल", "{t} देखि वर्षाको सम्भावना", "डेंगु {p}: {l} · ४ हप्तामा {n} बिरामी", "सामान्यभन्दा कम", "सामान्य", "बढेको", "उच्च"],
-  "si": ["තාර පාර / පාද", "ඇවිදීමට හොඳයි", "උණුසුම් – කෙටියෙන් ඇවිදින්න", "පාදවලට ඉතා උණුසුම්", "{t} සිට ඇවිදින්න", "එළියට යාමට හොඳම කාලය", "සුදුසු කාලයක් නැත", "රෙදි වියළීම", "{t} දක්වා වියළේ", "දවස පුරා වියළේ", "එළියේ වියළෙන්නේ නැත", "හෙට", "මදුරුවන්", "වැඩිම දෂ්ට කිරීම් {t}", "{d} දෙසින් ගිගුරුම් කුණාටුවක් ළං වෙයි · මිනි {m} කින් පමණ මෙහි", "ඈත් වෙමින්", "ළං නොවේ", "{t} දක්වා ඇතුළත සිටින්න (30/30 රීතිය)", "දැන් දෂ්ට කිරීම් වැඩිම කාලය", "ඊළඟ උපරිම කාලය {t}", "කාලගුණ අනතුරු ඇඟවීම", "{t} දක්වා", "ඉතා දරුණු", "දරුණු", "මධ්‍යම", "උපදෙස්", "+තවත් {n}", "විස්තර", "ආකෘති {m}න් {n}ක්", "{t} සිට වැසි ඇති විය හැක", "ඩෙංගු {p}: {l} · සති 4 තුළ රෝගීන් {n}", "සාමාන්‍යයට අඩු", "සාමාන්‍ය", "ඉහළ ගොස්", "ඉහළ"],
-  "ta": ["தார் சாலை / பாதம்", "நடைக்கு ஏற்றது", "வெப்பம் – குறுகிய நடை", "பாதங்களுக்கு மிகவும் சூடு", "{t} முதல் நடை", "வெளியே செல்ல சிறந்த நேரம்", "நல்ல நேரம் இல்லை", "துணி காயவைத்தல்", "{t} வரை காயும்", "நாள் முழுவதும் காயும்", "வெளியே காயாது", "நாளை", "கொசுக்கள்", "அதிக கடி {t}", "{d} திசையிலிருந்து இடியுடன் கூடிய புயல் நெருங்குகிறது · சுமார் {m} நிமிடத்தில் இங்கே", "விலகிச் செல்கிறது", "நெருங்கவில்லை", "{t} வரை உள்ளே இருங்கள் (30/30 விதி)", "இப்போது அதிக கடி நேரம்", "அடுத்த உச்ச நேரம் {t}", "வானிலை எச்சரிக்கை", "{t} வரை", "மிகக் கடுமையான", "கடுமையான", "மிதமான", "அறிவுறுத்தல்", "+மேலும் {n}", "விவரங்கள்", "{m} மாதிரிகளில் {n}", "{t} முதல் மழைக்கு வாய்ப்பு", "டெங்கு {p}: {l} · 4 வாரங்களில் {n} பேர்", "இயல்புக்கு குறைவு", "இயல்பு", "அதிகரிப்பு", "அதிகம்"],
+  "en": ["Asphalt / paws", "OK for walks", "Hot – keep walks short", "Too hot for paws", "walks from {t}", "Best time outside", "No good window", "Laundry", "dries until {t}", "dries all day", "won't dry outside", "tomorrow", "Mosquitoes", "most bites {t}", "Thunderstorm approaching from {d} · overhead in ~{m} min", "moving away", "not moving closer", "Stay indoors until {t} (30/30 rule)", "Peak biting time now", "next peak {t}", "Weather warning", "until {t}", "Extreme", "Severe", "Moderate", "Advisory", "+{n} more", "Details", "{n} of {m} models", "Showers possible from {t}", "Dengue {p}: {l} · {n} cases in 4 weeks", "below normal", "normal", "elevated", "high", "Rain gauge", "Light sensor", "Camera", "Forecast"],
+  "de": ["Asphalt / Pfoten", "OK für Gassi", "Heiß – nur kurz raus", "Zu heiß für Pfoten", "Gassi ab {t}", "Beste Zeit draußen", "Kein gutes Fenster", "Wäsche", "trocknet bis {t}", "trocknet den ganzen Tag", "trocknet draußen nicht", "morgen", "Mücken", "meiste Stiche {t}", "Gewitter zieht aus {d} heran · in ca. {m} min hier", "zieht ab", "kommt nicht näher", "Drinnen bleiben bis {t} (30/30-Regel)", "Jetzt Hauptstechzeit", "nächste Stechzeit {t}", "Wetterwarnung", "bis {t}", "Extrem", "Unwetter", "Markant", "Hinweis", "+{n} weitere", "Details", "{n} von {m} Modellen", "Schauer möglich ab {t}", "Dengue {p}: {l} · {n} Fälle in 4 Wochen", "unter normal", "normal", "erhöht", "hoch", "Regenmesser", "Lichtsensor", "Kamera", "Vorhersage"],
+  "th": ["ยางมะตอย / อุ้งเท้า", "พาเดินเล่นได้", "ร้อน – เดินสั้นๆ", "ร้อนเกินไปสำหรับอุ้งเท้า", "เดินเล่นได้ตั้งแต่ {t}", "ช่วงเวลาที่ดีที่สุดนอกบ้าน", "ไม่มีช่วงที่เหมาะ", "ตากผ้า", "แห้งได้ถึง {t}", "แห้งได้ทั้งวัน", "ตากข้างนอกไม่แห้ง", "พรุ่งนี้", "ยุง", "ยุงกัดมากช่วง {t}", "พายุฝนฟ้าคะนองกำลังเข้ามาจากทิศ {d} · ถึงในราว {m} นาที", "กำลังเคลื่อนออกไป", "ไม่ได้เข้าใกล้", "อยู่ในอาคารจนถึง {t} (กฎ 30/30)", "ตอนนี้ยุงกัดมาก", "ช่วงยุงกัดถัดไป {t}", "ประกาศเตือนภัย", "ถึง {t}", "รุนแรงมาก", "รุนแรง", "ปานกลาง", "แจ้งเตือน", "+{n} รายการ", "รายละเอียด", "{n} จาก {m} แบบจำลอง", "อาจมีฝนตั้งแต่ {t}", "ไข้เลือดออก {p}: {l} · {n} ราย ใน 4 สัปดาห์", "ต่ำกว่าปกติ", "ปกติ", "สูงกว่าปกติ", "สูง", "เครื่องวัดฝน", "เซ็นเซอร์แสง", "กล้อง", "พยากรณ์"],
+  "vi": ["Mặt đường / chân thú cưng", "Đi dạo được", "Nóng – chỉ đi ngắn", "Quá nóng cho chân", "đi dạo từ {t}", "Thời điểm ra ngoài tốt nhất", "Không có khung giờ tốt", "Phơi đồ", "khô đến {t}", "khô cả ngày", "phơi ngoài không khô", "ngày mai", "Muỗi", "đốt nhiều nhất {t}", "Dông đang đến từ hướng {d} · tới đây sau ~{m} phút", "đang đi xa", "không tiến lại gần", "Ở trong nhà đến {t} (quy tắc 30/30)", "Đang là giờ muỗi đốt nhiều", "đợt đốt tiếp theo {t}", "Cảnh báo thời tiết", "đến {t}", "Cực kỳ nguy hiểm", "Nguy hiểm", "Trung bình", "Lưu ý", "+{n} cảnh báo khác", "Chi tiết", "{n}/{m} mô hình", "Có thể có mưa rào từ {t}", "Sốt xuất huyết {p}: {l} · {n} ca trong 4 tuần", "dưới mức thường", "bình thường", "tăng", "cao", "Máy đo mưa", "Cảm biến ánh sáng", "Camera", "Dự báo"],
+  "id": ["Aspal / kaki hewan", "Aman untuk jalan-jalan", "Panas – jalan singkat saja", "Terlalu panas untuk kaki", "jalan-jalan mulai {t}", "Waktu terbaik di luar", "Tidak ada waktu yang baik", "Jemuran", "kering sampai {t}", "kering seharian", "tidak akan kering di luar", "besok", "Nyamuk", "paling banyak gigitan {t}", "Badai petir mendekat dari {d} · tiba dalam ~{m} mnt", "menjauh", "tidak mendekat", "Tetap di dalam sampai {t} (aturan 30/30)", "Sekarang puncak gigitan", "puncak berikutnya {t}", "Peringatan cuaca", "hingga {t}", "Ekstrem", "Berat", "Sedang", "Imbauan", "+{n} lainnya", "Detail", "{n} dari {m} model", "Kemungkinan hujan mulai {t}", "DBD {p}: {l} · {n} kasus dalam 4 minggu", "di bawah normal", "normal", "meningkat", "tinggi", "Penakar hujan", "Sensor cahaya", "Kamera", "Prakiraan"],
+  "ms": ["Asfalt / tapak kaki", "Selamat untuk berjalan", "Panas – jalan sekejap", "Terlalu panas untuk tapak kaki", "berjalan dari {t}", "Masa terbaik di luar", "Tiada masa yang sesuai", "Jemuran", "kering hingga {t}", "kering sepanjang hari", "tidak akan kering di luar", "esok", "Nyamuk", "paling banyak gigitan {t}", "Ribut petir menghampiri dari {d} · tiba dalam ~{m} min", "semakin menjauh", "tidak menghampiri", "Kekal di dalam hingga {t} (peraturan 30/30)", "Kini waktu puncak gigitan", "puncak seterusnya {t}", "Amaran cuaca", "hingga {t}", "Ekstrem", "Teruk", "Sederhana", "Nasihat", "+{n} lagi", "Butiran", "{n} daripada {m} model", "Kemungkinan hujan dari {t}", "Denggi {p}: {l} · {n} kes dalam 4 minggu", "bawah normal", "normal", "meningkat", "tinggi", "Tolok hujan", "Sensor cahaya", "Kamera", "Ramalan"],
+  "fil": ["Aspalto / paa", "Okay maglakad", "Mainit – saglit lang", "Masyadong mainit para sa paa", "lakad mula {t}", "Pinakamagandang oras sa labas", "Walang magandang oras", "Sampay", "tuyo hanggang {t}", "tuyo buong araw", "hindi matutuyo sa labas", "bukas", "Lamok", "pinakamaraming kagat {t}", "Paparating ang kulog at kidlat mula {d} · nandito sa ~{m} min", "papalayo", "hindi lumalapit", "Manatili sa loob hanggang {t} (30/30 rule)", "Rurok ng kagat ngayon", "susunod na rurok {t}", "Babala sa panahon", "hanggang {t}", "Matindi", "Malubha", "Katamtaman", "Abiso", "+{n} pa", "Detalye", "{n} sa {m} modelo", "Posibleng umulan mula {t}", "Dengue {p}: {l} · {n} kaso sa 4 linggo", "mas mababa sa normal", "normal", "tumataas", "mataas", "Panukat ng ulan", "Light sensor", "Kamera", "Taya ng panahon"],
+  "km": ["កៅស៊ូផ្លូវ / ជើងសត្វ", "ដើរលេងបាន", "ក្ដៅ – ដើរខ្លីៗ", "ក្ដៅពេកសម្រាប់ជើងសត្វ", "ដើរលេងចាប់ពី {t}", "ពេលល្អបំផុតនៅខាងក្រៅ", "គ្មានពេលល្អ", "ហាលខោអាវ", "ស្ងួតដល់ {t}", "ស្ងួតពេញមួយថ្ងៃ", "ហាលខាងក្រៅមិនស្ងួត", "ថ្ងៃស្អែក", "មូស", "ខាំច្រើនបំផុត {t}", "ផ្គររន្ទះកំពុងមកពីទិស {d} · មកដល់ប្រហែល {m} នាទី", "កំពុងរសាត់ចេញ", "មិនខិតមកជិត", "នៅក្នុងផ្ទះរហូតដល់ {t} (ច្បាប់ 30/30)", "ឥឡូវជាពេលមូសខាំខ្លាំង", "ពេលខាំខ្លាំងបន្ទាប់ {t}", "ការព្រមានអាកាសធាតុ", "ដល់ {t}", "ធ្ងន់ធ្ងរខ្លាំង", "ធ្ងន់ធ្ងរ", "មធ្យម", "ការជូនដំណឹង", "+{n} ទៀត", "ព័ត៌មានលម្អិត", "{n} ក្នុង {m} គំរូ", "អាចមានភ្លៀងចាប់ពី {t}", "គ្រុនឈាម {p}: {l} · {n} ករណីក្នុង 4 សប្ដាហ៍", "ទាបជាងធម្មតា", "ធម្មតា", "កើនឡើង", "ខ្ពស់", "ឧបករណ៍វាស់ទឹកភ្លៀង", "ឧបករណ៍ចាប់ពន្លឺ", "កាមេរ៉ា", "ការព្យាករណ៍"],
+  "lo": ["ຢາງປູທາງ / ຕີນສັດ", "ພາຍ່າງຫຼິ້ນໄດ້", "ຮ້ອນ – ຍ່າງສັ້ນໆ", "ຮ້ອນເກີນໄປສຳລັບຕີນ", "ຍ່າງຫຼິ້ນໄດ້ຕັ້ງແຕ່ {t}", "ເວລາທີ່ດີທີ່ສຸດຢູ່ນອກ", "ບໍ່ມີຊ່ວງທີ່ເໝາະ", "ຕາກເຄື່ອງ", "ແຫ້ງໄດ້ຮອດ {t}", "ແຫ້ງໄດ້ໝົດມື້", "ຕາກຂ້າງນອກບໍ່ແຫ້ງ", "ມື້ອື່ນ", "ຍຸງ", "ກັດຫຼາຍສຸດ {t}", "ພາຍຸຟ້າຮ້ອງກຳລັງມາຈາກທິດ {d} · ຮອດປະມານ {m} ນາທີ", "ກຳລັງເຄື່ອນອອກໄປ", "ບໍ່ໄດ້ເຂົ້າໃກ້", "ຢູ່ໃນເຮືອນຈົນຮອດ {t} (ກົດ 30/30)", "ຕອນນີ້ຍຸງກັດຫຼາຍ", "ຊ່ວງຍຸງກັດຕໍ່ໄປ {t}", "ແຈ້ງເຕືອນສະພາບອາກາດ", "ຮອດ {t}", "ຮຸນແຮງຫຼາຍ", "ຮຸນແຮງ", "ປານກາງ", "ແຈ້ງການ", "+{n} ລາຍການ", "ລາຍລະອຽດ", "{n} ຈາກ {m} ແບບຈຳລອງ", "ອາດມີຝົນຕັ້ງແຕ່ {t}", "ໄຂ້ເລືອດອອກ {p}: {l} · {n} ຄົນໃນ 4 ອາທິດ", "ຕ່ຳກວ່າປົກກະຕິ", "ປົກກະຕິ", "ເພີ່ມຂຶ້ນ", "ສູງ", "ເຄື່ອງວັດນ້ຳຝົນ", "ເຊັນເຊີແສງ", "ກ້ອງ", "ການພະຍາກອນ"],
+  "my": ["ကတ္တရာလမ်း / ခြေဖဝါး", "လမ်းလျှောက်ရန် အဆင်ပြေ", "ပူ – ခဏသာ လျှောက်ပါ", "ခြေဖဝါးအတွက် အလွန်ပူ", "{t} မှ လမ်းလျှောက်နိုင်", "အပြင်ထွက်ရန် အကောင်းဆုံးအချိန်", "သင့်တော်သောအချိန် မရှိ", "အဝတ်လှန်း", "{t} အထိ ခြောက်မည်", "တစ်နေကုန် ခြောက်မည်", "အပြင်တွင် မခြောက်ပါ", "မနက်ဖြန်", "ခြင်", "{t} တွင် အကိုက်အများဆုံး", "{d} မှ မိုးကြိုးမုန်တိုင်း လာနေသည် · ~{m} မိနစ်အတွင်း ရောက်မည်", "ဝေးသွားနေသည်", "နီးမလာပါ", "{t} အထိ အိမ်ထဲတွင်နေပါ (30/30 စည်းမျဉ်း)", "ယခု ခြင်ကိုက်အများဆုံးအချိန်", "နောက်ကိုက်ချိန် {t}", "ရာသီဥတု သတိပေးချက်", "{t} အထိ", "အလွန်ပြင်းထန်", "ပြင်းထန်", "အသင့်အတင့်", "အသိပေးချက်", "+{n} ခု ထပ်မံ", "အသေးစိတ်", "မော်ဒယ် {m} ခုအနက် {n} ခု", "{t} မှ မိုးရွာနိုင်", "သွေးလွန်တုပ်ကွေး {p}: {l} · ၄ ပတ်အတွင်း {n} ဦး", "ပုံမှန်အောက်", "ပုံမှန်", "မြင့်တက်", "မြင့်", "မိုးရေချိန်ကိရိယာ", "အလင်းအာရုံခံကိရိယာ", "ကင်မရာ", "ခန့်မှန်းချက်"],
+  "zh-Hans": ["沥青 / 爪垫", "适合遛狗", "炎热 – 短时散步", "对爪垫太烫", "{t} 起可遛狗", "最佳户外时段", "没有合适时段", "晾衣", "可晾干至 {t}", "全天可晾干", "户外晾不干", "明天", "蚊子", "叮咬高峰 {t}", "雷暴正从{d}方向逼近 · 约 {m} 分钟后到达", "正在远离", "未靠近", "请待在室内至 {t}（30/30 规则）", "现在是叮咬高峰", "下次高峰 {t}", "天气预警", "至 {t}", "特别严重", "严重", "较重", "提示", "另有 {n} 条", "详情", "{m} 个模型中 {n} 个", "{t} 起可能有阵雨", "登革热 {p}：{l} · 4周内 {n} 例", "低于常年", "正常", "偏高", "高", "雨量计", "光照传感器", "摄像头", "预报"],
+  "zh-Hant": ["瀝青 / 腳掌", "適合遛狗", "炎熱 – 短時散步", "對腳掌太燙", "{t} 起可遛狗", "最佳戶外時段", "沒有合適時段", "晾衣", "可晾乾至 {t}", "全天可晾乾", "戶外晾不乾", "明天", "蚊子", "叮咬高峰 {t}", "雷暴正從{d}方向逼近 · 約 {m} 分鐘後到達", "正在遠離", "未靠近", "請待在室內至 {t}（30/30 規則）", "現在是叮咬高峰", "下次高峰 {t}", "天氣警報", "至 {t}", "極嚴重", "嚴重", "中度", "提示", "另有 {n} 則", "詳情", "{m} 個模型中 {n} 個", "{t} 起可能有陣雨", "登革熱 {p}：{l} · 4週內 {n} 例", "低於常年", "正常", "偏高", "高", "雨量計", "光照感測器", "攝影機", "預報"],
+  "ja": ["路面 / 肉球", "散歩OK", "暑い – 短めに", "肉球には熱すぎ", "{t} から散歩可", "外出のベストタイム", "適した時間なし", "洗濯物", "{t} まで乾く", "一日中乾く", "外では乾かない", "明日", "蚊", "刺されやすい時間 {t}", "雷雨が{d}から接近中 · 約 {m} 分で到達", "遠ざかっています", "接近していません", "{t} まで屋内に（30/30ルール）", "今が刺されやすい時間", "次のピーク {t}", "気象警報", "{t} まで", "特別警報級", "警報級", "注意報級", "情報", "ほか {n} 件", "詳細", "{m}モデル中{n}", "{t} からにわか雨の可能性", "デング熱 {p}：{l} · 4週間で {n} 件", "平年以下", "平年並み", "やや多い", "多い", "雨量計", "照度センサー", "カメラ", "予報"],
+  "ko": ["아스팔트 / 발바닥", "산책 가능", "더움 – 짧게 산책", "발바닥에 너무 뜨거움", "{t}부터 산책 가능", "외출하기 좋은 시간", "적당한 시간 없음", "빨래", "{t}까지 마름", "하루 종일 마름", "밖에서는 안 마름", "내일", "모기", "물림 최다 {t}", "뇌우가 {d} 방향에서 접근 중 · 약 {m}분 후 도달", "멀어지는 중", "접근하지 않음", "{t}까지 실내에 머무르세요 (30/30 규칙)", "지금 물림 최다 시간", "다음 최다 시간 {t}", "기상 특보", "{t}까지", "매우 심각", "심각", "보통", "안내", "외 {n}건", "자세히", "모델 {m}개 중 {n}개", "{t}부터 소나기 가능", "뎅기열 {p}: {l} · 4주간 {n}건", "평년 이하", "평년 수준", "증가", "높음", "강우량계", "조도 센서", "카메라", "예보"],
+  "hi": ["डामर / पंजे", "टहलने के लिए ठीक", "गर्म – छोटी सैर", "पंजों के लिए बहुत गर्म", "{t} से टहलें", "बाहर जाने का सबसे अच्छा समय", "कोई अच्छा समय नहीं", "कपड़े सुखाना", "{t} तक सूखेंगे", "पूरे दिन सूखेंगे", "बाहर नहीं सूखेंगे", "कल", "मच्छर", "सबसे ज़्यादा काटते हैं {t}", "{d} से आंधी-तूफ़ान आ रहा है · लगभग {m} मिनट में यहाँ", "दूर जा रहा है", "पास नहीं आ रहा", "{t} तक घर के अंदर रहें (30/30 नियम)", "अभी काटने का चरम समय", "अगला चरम समय {t}", "मौसम चेतावनी", "{t} तक", "अत्यंत गंभीर", "गंभीर", "मध्यम", "सलाह", "+{n} और", "विवरण", "{m} में से {n} मॉडल", "{t} से बौछारें संभव", "डेंगू {p}: {l} · 4 सप्ताह में {n} मामले", "सामान्य से कम", "सामान्य", "बढ़ा हुआ", "उच्च", "वर्षामापी", "प्रकाश सेंसर", "कैमरा", "पूर्वानुमान"],
+  "bn": ["পিচ রাস্তা / থাবা", "হাঁটার জন্য ঠিক আছে", "গরম – অল্প হাঁটুন", "থাবার জন্য খুব গরম", "{t} থেকে হাঁটা যাবে", "বাইরে যাওয়ার সেরা সময়", "ভালো সময় নেই", "কাপড় শুকানো", "{t} পর্যন্ত শুকাবে", "সারাদিন শুকাবে", "বাইরে শুকাবে না", "আগামীকাল", "মশা", "সবচেয়ে বেশি কামড়ায় {t}", "{d} দিক থেকে বজ্রঝড় এগিয়ে আসছে · প্রায় {m} মিনিটে পৌঁছাবে", "দূরে সরে যাচ্ছে", "কাছে আসছে না", "{t} পর্যন্ত ঘরে থাকুন (30/30 নিয়ম)", "এখন কামড়ের সর্বোচ্চ সময়", "পরবর্তী সর্বোচ্চ সময় {t}", "আবহাওয়া সতর্কতা", "{t} পর্যন্ত", "অত্যন্ত গুরুতর", "গুরুতর", "মাঝারি", "পরামর্শ", "+আরও {n}টি", "বিস্তারিত", "{m}টির মধ্যে {n}টি মডেল", "{t} থেকে বৃষ্টির সম্ভাবনা", "ডেঙ্গু {p}: {l} · ৪ সপ্তাহে {n}টি কেস", "স্বাভাবিকের নিচে", "স্বাভাবিক", "বেড়েছে", "উচ্চ", "বৃষ্টিমাপক", "আলো সেন্সর", "ক্যামেরা", "পূর্বাভাস"],
+  "ne": ["पिच सडक / पन्जा", "हिँडाउन ठीक", "गर्मी – छोटो हिँडाइ", "पन्जाका लागि धेरै तातो", "{t} बाट हिँडाउनुहोस्", "बाहिर जाने उत्तम समय", "राम्रो समय छैन", "लुगा सुकाउने", "{t} सम्म सुक्छ", "दिनभर सुक्छ", "बाहिर सुक्दैन", "भोलि", "लामखुट्टे", "सबैभन्दा बढी टोक्ने {t}", "{d} बाट चट्याङसहितको आँधी नजिकिँदैछ · करिब {m} मिनेटमा यहाँ", "टाढा जाँदैछ", "नजिक आउँदैन", "{t} सम्म भित्रै बस्नुहोस् (30/30 नियम)", "अहिले टोक्ने चरम समय", "अर्को चरम समय {t}", "मौसम चेतावनी", "{t} सम्म", "अत्यन्त गम्भीर", "गम्भीर", "मध्यम", "सूचना", "+{n} थप", "विवरण", "{m} मध्ये {n} मोडेल", "{t} देखि वर्षाको सम्भावना", "डेंगु {p}: {l} · ४ हप्तामा {n} बिरामी", "सामान्यभन्दा कम", "सामान्य", "बढेको", "उच्च", "वर्षामापक", "प्रकाश सेन्सर", "क्यामेरा", "पूर्वानुमान"],
+  "si": ["තාර පාර / පාද", "ඇවිදීමට හොඳයි", "උණුසුම් – කෙටියෙන් ඇවිදින්න", "පාදවලට ඉතා උණුසුම්", "{t} සිට ඇවිදින්න", "එළියට යාමට හොඳම කාලය", "සුදුසු කාලයක් නැත", "රෙදි වියළීම", "{t} දක්වා වියළේ", "දවස පුරා වියළේ", "එළියේ වියළෙන්නේ නැත", "හෙට", "මදුරුවන්", "වැඩිම දෂ්ට කිරීම් {t}", "{d} දෙසින් ගිගුරුම් කුණාටුවක් ළං වෙයි · මිනි {m} කින් පමණ මෙහි", "ඈත් වෙමින්", "ළං නොවේ", "{t} දක්වා ඇතුළත සිටින්න (30/30 රීතිය)", "දැන් දෂ්ට කිරීම් වැඩිම කාලය", "ඊළඟ උපරිම කාලය {t}", "කාලගුණ අනතුරු ඇඟවීම", "{t} දක්වා", "ඉතා දරුණු", "දරුණු", "මධ්‍යම", "උපදෙස්", "+තවත් {n}", "විස්තර", "ආකෘති {m}න් {n}ක්", "{t} සිට වැසි ඇති විය හැක", "ඩෙංගු {p}: {l} · සති 4 තුළ රෝගීන් {n}", "සාමාන්‍යයට අඩු", "සාමාන්‍ය", "ඉහළ ගොස්", "ඉහළ", "වැසි මානය", "ආලෝක සංවේදකය", "කැමරාව", "පුරෝකථනය"],
+  "ta": ["தார் சாலை / பாதம்", "நடைக்கு ஏற்றது", "வெப்பம் – குறுகிய நடை", "பாதங்களுக்கு மிகவும் சூடு", "{t} முதல் நடை", "வெளியே செல்ல சிறந்த நேரம்", "நல்ல நேரம் இல்லை", "துணி காயவைத்தல்", "{t} வரை காயும்", "நாள் முழுவதும் காயும்", "வெளியே காயாது", "நாளை", "கொசுக்கள்", "அதிக கடி {t}", "{d} திசையிலிருந்து இடியுடன் கூடிய புயல் நெருங்குகிறது · சுமார் {m} நிமிடத்தில் இங்கே", "விலகிச் செல்கிறது", "நெருங்கவில்லை", "{t} வரை உள்ளே இருங்கள் (30/30 விதி)", "இப்போது அதிக கடி நேரம்", "அடுத்த உச்ச நேரம் {t}", "வானிலை எச்சரிக்கை", "{t} வரை", "மிகக் கடுமையான", "கடுமையான", "மிதமான", "அறிவுறுத்தல்", "+மேலும் {n}", "விவரங்கள்", "{m} மாதிரிகளில் {n}", "{t} முதல் மழைக்கு வாய்ப்பு", "டெங்கு {p}: {l} · 4 வாரங்களில் {n} பேர்", "இயல்புக்கு குறைவு", "இயல்பு", "அதிகரிப்பு", "அதிகம்", "மழைமானி", "ஒளி உணரி", "கேமரா", "முன்னறிவிப்பு"],
 };
 
 // expand the compact source into nested key objects: I18N.th.cond["cloudy"], I18N.th.heat.normal, I18N.th.feels_like ...
@@ -505,6 +505,10 @@ class TropicalWeatherCard extends HTMLElement {
       alert_max_age: 24,
       rain_consensus: true,
       observed_condition: null,
+      rain_rate: null,
+      illuminance: null,
+      illuminance_factor: 120,
+      illuminance_max: null,
       dengue: null,
     }, config);
     if (typeof this._config.alerts === "string") this._config.alerts = [this._config.alerts];
@@ -523,7 +527,7 @@ class TropicalWeatherCard extends HTMLElement {
     this._hass = hass;
     if (first || this._subscribedTo !== this._subKey()) this._subscribe();
     const c = this._config;
-    const ids = [...c.sources, c.temperature, c.humidity, c.tide, c.sun, c.sea_temperature, c.pressure, c.pressure_trend, c.lightning_distance, c.lightning_counter, c.lightning_azimuth, c.cyclone, c.wind_gust, c.observed_condition, c.dengue, ...this._alertIds()].filter(Boolean);
+    const ids = [...c.sources, c.temperature, c.humidity, c.tide, c.sun, c.sea_temperature, c.pressure, c.pressure_trend, c.lightning_distance, c.lightning_counter, c.lightning_azimuth, c.cyclone, c.wind_gust, c.observed_condition, c.rain_rate, c.illuminance, c.dengue, ...this._alertIds()].filter(Boolean);
     if (this._radarEl) this._radarEl.hass = hass;
     this._trackLightning(first);
     const key = ids.map((id) => { const s = hass.states[id]; return s ? s.last_updated + s.state : "x"; }).join("|");
@@ -568,6 +572,82 @@ class TropicalWeatherCard extends HTMLElement {
   // observed weather right now (e.g. a camera check written into an input_select / sensor with
   // weather condition states); null when not set, unknown or (with a timestamp or observed_max_age) too old
   _observed() {
+    const rate = this._gaugeRate();
+    if (rate !== null && rate >= 0.2) return { cond: rate >= 10 ? "pouring" : "rainy", wet: true, src: "gauge", val: rate };
+    const cam = this._cameraObs();
+    const lux = this._luxSky();
+    // without a rain gauge the camera is the only rain observer, so its rain beats the light sensor
+    if (cam && cam.wet && rate === null) return { ...cam, src: "camera" };
+    if (lux) return { cond: lux.cond, wet: false, src: "light", val: lux.lux };
+    // a rain gauge reading 0 overrules rain the camera thinks it sees (dew, mist, drops on the lens)
+    if (cam) return cam.wet ? { cond: "cloudy", wet: false, src: "camera" } : { ...cam, src: "camera" };
+    return null;
+  }
+
+  // true when a rain gauge is set and reads no rain: the current hour is dry whatever the models say
+  _gaugeDry() { const r = this._gaugeRate(); return r !== null && r < 0.2; }
+
+  // rain rate in mm/h from the rain_rate option: a rate sensor (mm/h) is used as it is; an
+  // accumulating sensor (mm, e.g. rain today) gives its increase over the last 15 minutes x 4
+  _gaugeRate() {
+    const id = this._config.rain_rate;
+    const st = id && this._state(id);
+    const v = st ? num(st.state) : null;
+    if (v === null) return null;
+    const unit = String(st.attributes.unit_of_measurement || "");
+    if (/\/\s*h$|\/h$|per hour/i.test(unit) || st.attributes.device_class === "precipitation_intensity") return Math.max(v, 0);
+    const pts = this._history(id, 15);
+    if (!pts) return null;
+    const first = pts.length ? pts[0].v : v;
+    const rise = v >= first ? v - first : v; // a daily total that reset in between
+    return Math.max(rise, 0) * 4;
+  }
+
+  // sky from an outdoor light sensor: the 10-minute mean against the clear-sky illuminance for the
+  // current sun elevation (Haurwitz irradiance x illuminance_factor lux per W/m2). Only by day
+  // (sun above 10 deg); a sensor at its maximum (illuminance_max) counts as full sun.
+  _luxSky() {
+    const c = this._config;
+    const id = c.illuminance;
+    const st = id && this._state(id);
+    const now = st ? num(st.state) : null;
+    if (now === null) return null;
+    const { lat, lon } = this._geo();
+    const elev = sunElevation(Date.now(), lat, lon);
+    if (elev < 10) return null;
+    const pts = this._history(id, 10);
+    const vals = (pts || []).map((p) => p.v).concat([now]);
+    const lux = vals.reduce((a, b) => a + b, 0) / vals.length;
+    if (!(lux >= 200)) return null; // even a dark monsoon sky gives a few thousand lux by day: less is a covered or faulty sensor
+    const max = num(c.illuminance_max);
+    const clear = irradiance(elev, 0) * (num(c.illuminance_factor) || 120);
+    const ratio = max && lux >= 0.97 * max ? 1 : lux / clear;
+    return { lux, ratio, cond: ratio >= 0.65 ? "sunny" : ratio >= 0.35 ? "partlycloudy" : "cloudy" };
+  }
+
+  // numeric history of an entity over the last minutes, cached for a minute; null until loaded
+  _history(id, minutes) {
+    this._hist = this._hist || {};
+    const key = id + "|" + minutes;
+    const h = this._hist[key];
+    if (!h || (Date.now() - h.at > 60000 && !h.busy)) {
+      const start = new Date(Date.now() - minutes * 60000).toISOString();
+      const entry = { at: Date.now(), busy: true, pts: h ? h.pts : null };
+      this._hist[key] = entry;
+      this._hass.callApi("GET", `history/period/${encodeURIComponent(start)}?filter_entity_id=${encodeURIComponent(id)}&minimal_response&no_attributes`)
+        .then((res) => {
+          const rows = Array.isArray(res) && Array.isArray(res[0]) ? res[0] : [];
+          entry.pts = rows.map((r) => ({ t: Date.parse(r.last_changed || r.last_updated), v: num(r.state) })).filter((p) => p.v !== null);
+          entry.busy = false;
+          this._render();
+        })
+        .catch(() => { entry.busy = false; entry.pts = entry.pts || []; });
+    }
+    return this._hist[key].pts;
+  }
+
+  // the camera / observation entity (observed_condition)
+  _cameraObs() {
     const id = this._config.observed_condition;
     const st = id && this._state(id);
     if (!st) return null;
@@ -589,6 +669,14 @@ class TropicalWeatherCard extends HTMLElement {
   }
 
   // true when a forecast entry covers the current moment
+  // where the condition shown in the hero comes from
+  _srcLine(obs) {
+    if (!obs) return esc(T("src_model"));
+    if (obs.src === "gauge") return `<span class="gold">●</span> ${esc(T("src_gauge"))} · ${obs.val.toFixed(1)} mm/h`;
+    if (obs.src === "light") return `<span class="gold">●</span> ${esc(T("src_light"))} · ${obs.val >= 1000 ? Math.round(obs.val / 1000) + " klx" : Math.round(obs.val) + " lx"}`;
+    return `<span class="gold">●</span> ${esc(T("src_camera"))}`;
+  }
+
   _isNowHour(x) { const t = Date.parse(x.datetime); return t <= Date.now() && Date.now() < t + 3600000; }
 
   // rain votes of all models for the hour of a main-forecast entry: a model votes "rain" with a
@@ -607,6 +695,7 @@ class TropicalWeatherCard extends HTMLElement {
     const res = { votes, n: entries.length, frac: votes / entries.length, mm: mid, thunder: entries.some((e) => String(e.condition).startsWith("lightning")) };
     // what is seen outside beats every model for the current hour
     const obs = this._isNowHour(x) && this._observed();
+    if (!obs && this._isNowHour(x) && this._gaugeDry()) return { ...res, votes: 0, frac: 0, mm: 0, thunder: false, observed: true };
     if (obs) return { ...res, votes: obs.wet ? res.n : 0, frac: obs.wet ? 1 : 0, mm: obs.wet ? Math.max(res.mm, obs.cond === "pouring" ? 5 : 1) : 0, thunder: obs.wet && res.thunder, observed: true };
     return res;
   }
@@ -1056,7 +1145,8 @@ class TropicalWeatherCard extends HTMLElement {
       return { text: `${lead} · ${T("until", { t: t1 })} · ${T("models_agree", { n: most, m })} · ${mm.toFixed(1)} mm`, cls: most / m >= 0.75 ? "warn" : "info", icon: ic };
     }
     const obs = this._observed();
-    const p = h.map((x) => (obs && this._isNowHour(x) ? (obs.wet ? 100 : 0) : (num(x.precipitation_probability) || 0)));
+    const dry = !obs && this._gaugeDry();
+    const p = h.map((x) => (obs && this._isNowHour(x) ? (obs.wet ? 100 : 0) : dry && this._isNowHour(x) ? 0 : (num(x.precipitation_probability) || 0)));
     const start = p.slice(0, 12).findIndex((v) => v >= 50);
     if (start === -1) {
       const mx = Math.max(...p.slice(0, 12));
@@ -1418,7 +1508,7 @@ class TropicalWeatherCard extends HTMLElement {
     }
     this._root.overlay.innerHTML = `
         <div class="htop">
-          <div class="hl">${this._icon(nightIcon(heroIcon, !sun.up), 64)}<div><div class="place">${esc(name)}</div><div class="cond">${((k) => { const v = T("cond." + k); return v.startsWith("cond.") ? esc(k) : v; })(heroIcon !== cond && heroIcon.startsWith("tropical") ? heroIcon : cond)}${obsNow ? ` <span class="gold odot" title="${T("measured")}">●</span>` : ""}</div>${wid !== c.weather ? `<div class="fb">↺ ${esc((w.attributes && w.attributes.friendly_name) || wid)}</div>` : ""}</div></div>
+          <div class="hl">${this._icon(nightIcon(heroIcon, !sun.up), 64)}<div><div class="place">${esc(name)}</div><div class="cond">${((k) => { const v = T("cond." + k); return v.startsWith("cond.") ? esc(k) : v; })(heroIcon !== cond && heroIcon.startsWith("tropical") ? heroIcon : cond)}${obsNow ? ` <span class="gold odot" title="${T("measured")}">●</span>` : ""}</div><div class="osrc">${this._srcLine(obsNow)}</div>${wid !== c.weather ? `<div class="fb">↺ ${esc((w.attributes && w.attributes.friendly_name) || wid)}</div>` : ""}</div></div>
           <div class="sunbox">${sun.up ? "☀︎ ↓" : "☀︎ ↑"} ${this._fmtTime(new Date(sun.up ? sun.set : sun.rise))}<br><span>${dl}</span></div>
         </div>
         <div class="hbot">
@@ -1559,6 +1649,8 @@ TropicalWeatherCard.styles = `
   .rng b { position: absolute; top: 50%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px rgba(20,20,22,.8), 0 0 6px rgba(255,255,255,.7); }
   .msr { font-size: 11px; color: var(--gold); margin-top: 2px; }
   .fb { font-size: 11px; opacity: .75; margin-top: 2px; }
+  .osrc { font-size: 11px; opacity: .7; margin-top: 2px; }
+  .osrc .gold { font-size: 8px; vertical-align: middle; }
   .hhum { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
   .hhum b { font-weight: 600; }
   .hhum .gold { font-size: 9px; }

@@ -8,7 +8,7 @@ Monsoon downpours · heat stress · thunderstorms · cyclones · tides · and wh
 <p align="center">
   <a href="https://github.com/hacs/integration"><img src="https://img.shields.io/badge/HACS-Default-41BDF5.svg" alt="HACS Default"></a>
   <img src="https://img.shields.io/badge/Home%20Assistant-2024.1%2B-03a9f4" alt="Home Assistant 2024.1+">
-  <a href="https://github.com/mb26-dev/ha-tropical-weather/releases"><img src=".github/badge-release.svg" alt="Release v1.5.8"></a>
+  <a href="https://github.com/mb26-dev/ha-tropical-weather/releases"><img src=".github/badge-release.svg" alt="Release v1.6.0"></a>
   <img src="https://img.shields.io/badge/languages-19-d4af37" alt="19 languages">
   <a href="https://ko-fi.com/mb26dev"><img src="https://img.shields.io/badge/Ko--fi-Buy%20me%20a%20coffee-FF5E5B?logo=ko-fi&logoColor=white" alt="Buy me a coffee on Ko-fi"></a>
 </p>
@@ -67,6 +67,7 @@ Most weather cards are made for four seasons. In the tropics the questions are d
 - **Cyclone alert** with name and distance from any cyclone sensor.
 
 **Weather done properly**
+- **Your own rain gauge and light sensor** – measured rain and sunshine beat camera guesses and forecasts, and the card shows where the current condition comes from (*Rain gauge*, *Light sensor*, *Camera*, *Forecast*).
 - **Source check** – compares several weather integrations and your own sensors, so you see at a glance whether the models agree.
 - **Local pressure** – a station pressure sensor is reduced to sea level with your elevation, plus the 3 h trend.
 - **Wind compass** with Beaufort scale, gusts and a 24 h wind and gust graph.
@@ -158,6 +159,10 @@ radar_card:
 | `cyclone_alert_km` | `400` | Distance at which a cyclone takes over the sky scene. |
 | `rain_consensus` | `true` | The rain outlook, laundry and best-time tiles ask every weather entity in `sources`, not only the main one. A model counts as "rain" with a probability of 50 % or more, or with 0.3 mm or more when it gives no probability. The outlook shows how many models agree; the laundry tile only counts an hour as wet when more than half of the models agree. |
 | `observed_condition` | – | An entity whose state is a weather condition seen right now (`sunny`, `partlycloudy`, `cloudy`, `rainy`, `pouring`, ...), for example an `input_select` filled from your outdoor cameras. For the current hour it overrules every model: hero condition (gold ● marker), rain outlook, laundry and best time. `unknown` is ignored. See [Observed weather from cameras](#observed-weather-from-cameras). |
+| `rain_rate` | – | Your own rain gauge: a rain rate sensor in mm/h, or an accumulating rain sensor in mm (e.g. rain today), whose increase over the last 15 minutes is used. From 0.2 mm/h it shows rain (from 10 mm/h heavy rain) and beats every other source; at 0 the current hour counts as dry, so the models and the camera cannot report rain. See [Your own sensors](#your-own-sensors-rain-gauge-and-light-sensor). |
+| `illuminance` | – | An outdoor light sensor in lux. By day (sun above 10°) its 10-minute mean is compared with the clear-sky illuminance for the current sun elevation: from 65 % sunny, from 35 % partly cloudy, below that cloudy. It overrules the camera for clouds and sun. |
+| `illuminance_factor` | `120` | Lux per W/m² used for the clear-sky illuminance. Raise it if the sensor shows *Sunny* under a hazy sky, lower it if it never reaches *Sunny* in full sun. |
+| `illuminance_max` | – | The highest value your sensor can report (e.g. `65535`). At that value it counts as full sun, so a saturated sensor does not look like clouds. |
 | `observed_max_age` | – | Minutes after which `observed_condition` counts as outdated. Without it the card trusts the observation as long as it holds a condition, so the source should switch to `unknown` when it stops observing (at night, on errors). If the entity has a `checked_at` attribute (ISO time of the last check), the age is taken from it, with 45 minutes as default. |
 | `dengue` | – | Dengue level sensor of [Mosquito Watch Thailand](https://github.com/mb26-dev/ha-dengue-watch). The mosquito tile then also shows the dengue situation in your province: *below normal*, *normal*, *elevated* or *high*, with the cases of the last 4 weeks. |
 | `alerts` | – | Warning entities for the banner. `auto` adds every CAP alert sensor (an entity with `severity` and `geocodes` or `identifier`). Also accepts event entities (feedreader), Meteoalarm and plain sensors whose state is the warning. |
@@ -249,6 +254,25 @@ mode: single
 3. Set `observed_condition: input_select.sky_check` on the card.
 
 Cameras that only stream (RTSP, go2rtc) can be added as a *Generic Camera* with a still image URL such as `http://<go2rtc-host>:1984/api/frame.jpeg?src=<stream>`.
+
+### Your own sensors: rain gauge and light sensor
+
+A camera has to guess; a rain gauge and a light sensor measure. When both are set, the card decides the current weather in this order:
+
+1. **Rain gauge** (`rain_rate`) above 0.2 mm/h: rain, from 10 mm/h heavy rain.
+2. **Camera rain** (`observed_condition`), but only when there is no rain gauge. A rain gauge at 0 turns a camera *rain* into *cloudy*: dew, morning mist or drops on the lens are no longer reported as rain.
+3. **Light sensor** (`illuminance`) by day: sunny, partly cloudy or cloudy.
+4. **Camera** for everything else, then the **forecast** models.
+
+Below the condition the card shows where it comes from: *Rain gauge · 3.2 mm/h*, *Light sensor · 82 klx*, *Camera* or *Forecast*.
+
+```yaml
+rain_rate: sensor.rain_gauge_rain_today   # or a rate sensor in mm/h
+illuminance: sensor.outdoor_illuminance
+illuminance_max: 65535                     # only if your sensor saturates
+```
+
+Mount the light sensor where it sees the open sky and gets no shade from walls or trees during the day.
 
 ### Photorealistic pack
 
