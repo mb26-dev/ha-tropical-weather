@@ -4,7 +4,7 @@
  * A weather card built for the tropics: monsoon, heat, cyclones, thunderstorms,
  * tides and what the weather means for your day. MIT License.
  */
-const TWC_VERSION = "1.6.0";
+const TWC_VERSION = "1.6.1";
 
 /*__I18N__*/
 let LANG = "en";
@@ -1190,10 +1190,14 @@ class TropicalWeatherCard extends HTMLElement {
     const a = w.attributes;
     const sun = this._sunInfo();
     const obsNow = this._observed();
-    let cond = obsNow ? obsNow.cond : w.state;
-    if (cond === "sunny" && !sun.up) cond = "clear-night";
     const hourly = this._hourly;
     const nowH = hourly && hourly.find((h) => Date.parse(h.datetime) + 3600000 > Date.now());
+    let cond = obsNow ? obsNow.cond : w.state;
+    // no observation: one model alone does not make it rain. Its rain condition only stands
+    // when most sources expect rain this hour; otherwise it is shown as cloudy.
+    const modelDry = !obsNow && /rain|pouring|lightning/.test(String(cond)) && nowH && !(this._rainVote(nowH).frac > 0.5);
+    if (modelDry) cond = "cloudy";
+    if (cond === "sunny" && !sun.up) cond = "clear-night";
     const cloudCov = num(a.cloud_coverage) ?? (cond === "cloudy" ? 95 : cond === "partlycloudy" ? 50 : 15);
 
     const locT = num(this._state(c.temperature)?.state);
@@ -1211,7 +1215,7 @@ class TropicalWeatherCard extends HTMLElement {
     const wsList = c.sources.map((id) => this._attr(id, "wind_speed"));
     const ws = median(wsList);
     const wb = num(a.wind_bearing);
-    let heroIcon = resolveWeatherIcon(cond, { precipitationRate: obsNow && !obsNow.wet ? 0 : (nowH ? num(nowH.precipitation) || 0 : 0), uvIndex: num(a.uv_index) ?? (nowH ? num(nowH.uv_index) || 0 : 0), apparentTemp: hi || 0, windSpeed: ws || 0, tropicalMode: c.tropical_mode, heatFrom: this._heatFrom() });
+    let heroIcon = resolveWeatherIcon(cond, { precipitationRate: (obsNow && !obsNow.wet) || modelDry ? 0 : (nowH ? num(nowH.precipitation) || 0 : 0), uvIndex: num(a.uv_index) ?? (nowH ? num(nowH.uv_index) || 0 : 0), apparentTemp: hi || 0, windSpeed: ws || 0, tropicalMode: c.tropical_mode, heatFrom: this._heatFrom() });
     if (!sun.up && heroIcon === "tropical-heat") heroIcon = cond;
     const cyc = this._cyclone();
     if (c.tropical_mode && cyc && cyc.near) heroIcon = "tropical-cyclone";
