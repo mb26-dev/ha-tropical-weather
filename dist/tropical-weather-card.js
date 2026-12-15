@@ -4,7 +4,7 @@
  * A weather card built for the tropics: monsoon, heat, cyclones, thunderstorms,
  * tides and what the weather means for your day. MIT License.
  */
-const TWC_VERSION = "1.7.5";
+const TWC_VERSION = "1.7.6";
 
 // ---------- Translations ----------
 // Compact source: every language lists its strings in the order of the *_KEYS arrays below.
@@ -708,16 +708,20 @@ class TropicalWeatherCard extends HTMLElement {
     return res;
   }
 
-  // dengue situation from a Dengue Watch Thailand level sensor (or any sensor with low/normal/elevated/high)
+  // dengue situation from a Mosquito Watch level sensor (any country or the world source) (or any sensor with low/normal/elevated/high)
   _dengueLine() {
     const st = this._state(this._config.dengue);
     if (!st || !["low", "normal", "elevated", "high"].includes(st.state)) return "";
     const col = { low: "#4fc3f7", normal: "#4caf50", elevated: "#ffc107", high: "#f44336" }[st.state];
-    const n = num(st.attributes.cases_last_4_weeks);
-    const exp = num(st.attributes.expected_last_4_weeks);
+    const a = st.attributes;
+    // weekly sources report the last 4 weeks; the world source (monthly) reports the last month
+    const weekly = a.cases_last_4_weeks != null;
+    const n = num(weekly ? a.cases_last_4_weeks : a.cases_last_month);
+    const exp = num(weekly ? a.expected_last_4_weeks : a.expected_last_month);
     const tip = n !== null && exp !== null ? ` title="${n} / ${exp}"` : "";
-    const prov = (LANG === "th" && st.attributes.province_th) || st.attributes.province || "";
-    const text = T("dengue", { p: prov, l: trusted(T("dg_" + st.state)), n: n ?? "–" }).replace(/ +([:：])/, "$1");
+    const prov = (LANG === "th" && (a.province_th || a.region_local)) || a.region_name || a.province || "";
+    let text = T("dengue", { p: prov, l: trusted(T("dg_" + st.state)), n: n ?? "–" }).replace(/ +([:：])/, "$1");
+    if (!weekly) text = text.split(" · ")[0];
     return `<span class="ts dgl" style="color:${col}"${tip}>${text}</span>`;
   }
 
