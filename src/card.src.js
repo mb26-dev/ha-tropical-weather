@@ -712,10 +712,11 @@ class TropicalWeatherCard extends HTMLElement {
     // 2) best time outside: dry, below the hot band, no thunder, 05-22 h local
     // from civil dawn (sun above -6 deg) until 22 h local
     // comfortable outside: after dawn, until 22 h, dry, no thunder, UV below "high" and feels-like a step below the hot band
+    // mornings from civil dawn; evenings count after dark too (until 22 h), when the tropics are most comfortable
     // default: feels-like within the "comfortable" band of the climate zone (tropical < 32 deg) and UV below 3 (no sun protection needed)
     const comfy = this._config.best_max_feels ?? HEAT_BANDS[this._zone()][0][0];
     const maxUv = this._config.best_max_uv;
-    const good = rows.slice(0, 30).filter((r) => { const lh = this._localHour(r.t); return sunElevation(r.t, lat, lon) > -6 && lh <= 21 && lh >= 4 && r.pp < 30 && !r.storm && (r.app ?? 99) < comfy && (r.uv ?? 0) < maxUv; });
+    const good = rows.slice(0, 30).filter((r) => { const lh = this._localHour(r.t); return (lh >= 12 || sunElevation(r.t, lat, lon) > -6) && lh <= 21 && lh >= 4 && r.pp < 30 && !r.storm && (r.app ?? 99) < comfy && (r.uv ?? 0) < maxUv; });
     const wins = [];
     for (const r of good) {
       const w = wins[wins.length - 1];
