@@ -4,7 +4,7 @@
  * A weather card built for the tropics: monsoon, heat, cyclones, thunderstorms,
  * tides and what the weather means for your day. MIT License.
  */
-const TWC_VERSION = "1.7.4";
+const TWC_VERSION = "1.7.5";
 
 /*__I18N__*/
 let LANG = "en";
@@ -1074,12 +1074,13 @@ class TropicalWeatherCard extends HTMLElement {
         lanes[x.lane].push(x.p);
       });
       const deep = sorted.some((x) => x.lane === "low");
+      const high = sorted.some((x) => x.lane === "up");
       const dots = sorted.map((x) => `<span class="dot${x.lane === "below" ? "" : " " + x.lane}" style="left:${x.p}%" title="${esc(x.n)}: ${x.vs.map((v) => v.toFixed(m.dec)).join(" / ")}${m.unit}"><i>${esc(x.n)}</i></span>`).join("")
         + (local[m.k] != null ? `<span class="dot loc" style="left:${pos(local[m.k])}%" title="${T("measured")}: ${local[m.k].toFixed(m.dec)}${m.unit}"><i>${T("local")}</i></span>` : "");
       const shown = local[m.k] != null ? local[m.k] : med;
       return `<div class="cons">
         <div class="ch"><span>${m.label}</span><b>${shown.toFixed(m.dec)}${m.unit}</b><em class="${agree ? "ag" : "dg"}">${agree ? T("agree") : "± " + (spread / 2).toFixed(m.dec)}</em></div>
-        <div class="track${deep ? " deep" : ""}"><div class="span" style="left:${pos(lo)}%;width:${pos(hi) - pos(lo)}%"></div>${dots}</div>
+        <div class="track${deep ? " deep" : ""}${high ? " high" : ""}"><div class="span" style="left:${pos(lo)}%;width:${pos(hi) - pos(lo)}%"></div>${dots}</div>
       </div>`;
     }).filter(Boolean).join("");
   }
@@ -1609,9 +1610,13 @@ TropicalWeatherCard.styles = `
   .dot i { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); font-size: 9.5px; font-style: normal; opacity: .7; white-space: nowrap; }
   .dot.loc { background: var(--gold); box-shadow: 0 0 6px rgba(212,175,55,.8); }
   .dot.loc i { color: var(--gold); opacity: 1; top: -13px; }
-  .dot.up i { top: -13px; }
-  .dot.low i { top: 23px; }
-  .track.deep { height: 38px; }
+  .dot.up i { top: -21px; }
+  .dot.low i { top: 27px; }
+  .dot.up::after, .dot.low::after { content: ""; position: absolute; left: 4.5px; width: 1px; background: rgba(144,164,174,.55); }
+  .dot.up::after { bottom: 10px; height: 9px; }
+  .dot.low::after { top: 10px; height: 16px; }
+  .track.high { margin-top: 22px; }
+  .track.deep { height: 42px; }
   .note { font-size: 11.5px; opacity: .55; margin-top: 12px; }
   .empty { padding: 24px 0; text-align: center; opacity: .6; font-size: 13px; }
   @media (prefers-reduced-motion: reduce) { .alert, .tile.hot { animation: none; } }
