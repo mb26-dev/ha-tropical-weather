@@ -36,6 +36,12 @@ Most weather cards are made for four seasons. In the tropics the questions are d
   </tr>
   <tr>
     <td colspan="3" align="center">
+      <img src="https://raw.githubusercontent.com/mb26-dev/ha-tropical-weather/main/images/day-planner.jpg" alt="Day planner tiles with rain in the next hour and beach time" width="45%"><br>
+      <sub><b>Day planner</b> – rain in the next hour from the minute forecast, measured mosquito breeding pressure and beach time (new in 1.7.0; the rain line is an example).</sub>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="3" align="center">
       <img src="https://raw.githubusercontent.com/mb26-dev/ha-tropical-weather/main/images/storm.jpg" alt="Thunderstorm approaching banner" width="70%"><br>
       <sub><b>Thunderstorm tracking</b> – the card follows the strikes and tells you when the storm will be overhead.</sub>
     </td>
