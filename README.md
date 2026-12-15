@@ -8,7 +8,7 @@ Monsoon downpours · heat stress · thunderstorms · cyclones · tides · and wh
 <p align="center">
   <a href="https://github.com/hacs/integration"><img src="https://img.shields.io/badge/HACS-Default-41BDF5.svg" alt="HACS Default"></a>
   <img src="https://img.shields.io/badge/Home%20Assistant-2024.1%2B-03a9f4" alt="Home Assistant 2024.1+">
-  <a href="https://github.com/mb26-dev/ha-tropical-weather/releases"><img src="https://raw.githubusercontent.com/mb26-dev/ha-tropical-weather/main/.github/badge-release.svg" alt="Release v1.7.0"></a>
+  <a href="https://github.com/mb26-dev/ha-tropical-weather/releases"><img src="https://raw.githubusercontent.com/mb26-dev/ha-tropical-weather/main/.github/badge-release.svg" alt="Release v1.7.1"></a>
   <img src="https://img.shields.io/badge/languages-19-d4af37" alt="19 languages">
   <a href="https://ko-fi.com/mb26dev"><img src="https://img.shields.io/badge/Ko--fi-Buy%20me%20a%20coffee-FF5E5B?logo=ko-fi&logoColor=white" alt="Buy me a coffee on Ko-fi"></a>
 </p>
@@ -182,7 +182,7 @@ radar_card:
 | `waves` | – | Wave height in m: a plain sensor, or a [Sea State Forecast](https://github.com/mb26-dev/ha-sea-state) sensor with a `wave_height_m` attribute. An hourly list in a `forecast` attribute (`time` or `datetime` with `wave_height` or `wave_height_m`) is used when present. |
 | `beach_max_wave` | `1.0` | Highest wave height in m for beach time. |
 | `beach_max_uv` | `8` | Hours from this UV index on do not count as beach time. |
-| `nowcast` | – | A sensor with a minute-by-minute rain forecast in its `data` (or `minutely`) attribute: a list of `{time, precipIntensity, precipProbability}` as Pirate Weather delivers it. A minute counts as rain from 0.1 mm/h at 50 % probability. When rain starts within the next hour the rain banner shows when and for how long, or when it stops. A dry observation (`observed_condition`, `rain_rate`, `illuminance`) beats rain the forecast puts on the current minutes. See [Rain in the next hour](#rain-in-the-next-hour). |
+| `nowcast` | – | A sensor with a minute-by-minute rain forecast (lists older than 15 minutes are ignored) in its `data` (or `minutely`) attribute: a list of `{time, precipIntensity, precipProbability}` as Pirate Weather delivers it. A minute counts as rain from 0.1 mm/h at 50 % probability. When rain starts within the next hour the rain banner shows when and for how long, or when it stops. A dry observation (`observed_condition`, `rain_rate`, `illuminance`) beats rain the forecast puts on the current minutes. See [Rain in the next hour](#rain-in-the-next-hour). |
 | `alerts` | – | Warning entities for the banner. `auto` adds every CAP alert sensor (an entity with `severity` and `geocodes` or `identifier`). Also accepts event entities (feedreader), Meteoalarm and plain sensors whose state is the warning. |
 | `alert_areas` | – | Only show warnings whose `geocodes` or area description contain one of these codes or names (e.g. `TH-81`, `Krabi`). Warnings without area information are always shown. |
 | `alert_min_severity` | `minor` | Lowest severity shown: `minor`, `moderate`, `severe` or `extreme`. Warnings without a severity count as `minor`. |
@@ -285,7 +285,7 @@ pirate_weather_minutely_url: "https://api.pirateweather.net/forecast/YOUR_API_KE
 ```yaml
 rest:
   - resource: !secret pirate_weather_minutely_url
-    scan_interval: 600
+    scan_interval: 86400            # refreshed on demand by the automation below
     sensor:
       - name: "Pirate Weather Nowcast"
         value_template: "{{ (value_json.minutely.summary | default('unknown'))[:250] }}"
@@ -294,7 +294,34 @@ rest:
           - data
 ```
 
-Then set `nowcast: sensor.pirate_weather_nowcast`. Every 10 minutes is about 4,300 calls a month; add them to the calls of the Pirate Weather integration when you plan your API quota. The minute list is large, so exclude the sensor from the recorder.
+The minutes only matter when rain is possible, so fetch them on demand instead of on a fixed schedule:
+
+```yaml
+automation:
+  - alias: "Pirate Weather nowcast on demand"
+    mode: single
+    triggers:
+      - trigger: time_pattern
+        minutes: "/10"
+      - trigger: numeric_state
+        entity_id: sensor.pirateweather_precip_probability
+        above: 19
+    conditions:
+      - condition: or
+        conditions:
+          - condition: numeric_state
+            entity_id: sensor.pirateweather_precip_probability
+            above: 19
+          - condition: numeric_state
+            entity_id: sensor.pirateweather_nearest_storm_distance
+            below: 30
+    actions:
+      - action: homeassistant.update_entity
+        target:
+          entity_id: sensor.pirate_weather_nowcast
+```
+
+Then set `nowcast: sensor.pirate_weather_nowcast`. The card ignores a minute list older than 15 minutes, so on dry days the banner simply shows the hourly outlook. The minute list is large, so exclude the sensor from the recorder.
 
 ## Your own sensors: rain gauge and light sensor
 

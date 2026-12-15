@@ -4,7 +4,7 @@
  * A weather card built for the tropics: monsoon, heat, cyclones, thunderstorms,
  * tides and what the weather means for your day. MIT License.
  */
-const TWC_VERSION = "1.7.0";
+const TWC_VERSION = "1.7.1";
 
 /*__I18N__*/
 let LANG = "en";
@@ -546,6 +546,9 @@ class TropicalWeatherCard extends HTMLElement {
     if (list && !Array.isArray(list) && Array.isArray(list.data)) list = list.data;
     if (!Array.isArray(list)) return null;
     const now = Date.now();
+    // a list fetched more than 15 minutes ago is outdated (the sensor is refreshed on demand)
+    const t0 = list.length && list[0] && typeof list[0] === "object" ? (typeof list[0].time === "number" ? list[0].time * (list[0].time < 1e12 ? 1000 : 1) : Date.parse(list[0].time ?? list[0].timeISO ?? list[0].datetime)) : NaN;
+    if (!Number.isFinite(t0) || t0 < now - 15 * 60000) return null;
     const m = list.slice(0, 180).map((x) => {
       if (!x || typeof x !== "object") return null;
       const t = typeof x.time === "number" ? x.time * (x.time < 1e12 ? 1000 : 1) : Date.parse(x.time ?? x.timeISO ?? x.datetime);
@@ -950,7 +953,8 @@ class TropicalWeatherCard extends HTMLElement {
     const k = key(Date.parse(day.datetime));
     const hrs = (this._hourly || []).filter((h) => key(Date.parse(h.datetime)) === k);
     const rate = hrs.length ? Math.max(...hrs.map((h) => num(h.precipitation) || 0)) : 0;
-    const feels = hrs.length ? Math.max(...hrs.map((h) => num(h.apparent_temperature) || 0)) : 0;
+    // beyond the hourly horizon the daily feels-like maximum (Pirate Weather 1.10+) is used
+    const feels = hrs.length ? Math.max(...hrs.map((h) => num(h.apparent_temperature) || 0)) : (num(day.apparent_temperature) || 0);
     return resolveWeatherIcon(day.condition, { precipitationRate: rate, uvIndex: num(day.uv_index) || 0, apparentTemp: feels, windSpeed: num(day.wind_speed) || 0, tropicalMode: this._config.tropical_mode, heatFrom: this._heatFrom() });
   }
 
@@ -1139,7 +1143,10 @@ class TropicalWeatherCard extends HTMLElement {
     return `<div class="days">` + d.map((x, i) => {
       const t = new Date(Date.parse(x.datetime));
       const tl = num(x.templow), th = num(x.temperature), mm = num(x.precipitation) || 0, pp = num(x.precipitation_probability);
-      const ws = num(x.wind_speed);
+      const ws = num(x.wind_speed), app = num(x.apparent_temperature);
+      const hl = app !== null ? heatLevel(app, this._zone()) : null;
+      const last = ws !== null && ws >= 20 ? "💨 " + Math.round(ws)
+        : hl ? `<span title="${T("feels_like")}" style="color:${hl.hot ? hl.c : "inherit"}">≈ ${Math.round(app)}°</span>` : "";
       return `<div class="day">
         <span class="dn">${i === 0 ? T("today") : this._dayName(t)}</span>
         <span class="di">${this._icon(this._dayIcon(x), 28)}</span>
@@ -1148,7 +1155,7 @@ class TropicalWeatherCard extends HTMLElement {
         <span class="dlo">${tl !== null ? Math.round(tl) + "°" : ""}</span>
         <span class="drange"><i style="left:${pos(tl ?? th)}%;width:${Math.max(4, pos(th) - pos(tl ?? th))}%"></i></span>
         <span class="dhi">${Math.round(th)}°</span>
-        <span class="dw">${ws !== null && ws >= 20 ? "💨 " + Math.round(ws) : ""}</span>
+        <span class="dw">${last}</span>
       </div>`;
     }).join("") + `</div>`;
   }
