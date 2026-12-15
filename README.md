@@ -48,7 +48,7 @@ Most weather cards are made for four seasons. In the tropics the questions are d
   </tr>
 </table>
 
-<sub>The screenshots use recorded data from Ao Nang, Thailand. The thunderstorm is simulated.</sub>
+<sub>The screenshots show live data from Ao Nang, Thailand, with the photorealistic pack. The thunderstorm is simulated.</sub>
 
 ## Features
 
