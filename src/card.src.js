@@ -269,6 +269,7 @@ class TropicalWeatherCard extends HTMLElement {
       beach_max_uv: 8,
       best_max_feels: null,
       best_max_uv: 3,
+      glow: true,
       nowcast: null,
     }, config);
     if (typeof this._config.alerts === "string") this._config.alerts = [this._config.alerts];
@@ -277,6 +278,7 @@ class TropicalWeatherCard extends HTMLElement {
     const ap = this._config.asset_path;
     if (ap != null && !/^[A-Za-z0-9_\-./~%]+$/.test(String(ap))) throw new Error("asset_path: use a plain path such as /local/tropical-weather/photoreal");
     if (ap) this._config.asset_path = String(ap).replace(/\/+$/, "");
+    this.toggleAttribute("noglow", this._config.glow === false);
     if (this._config.best_max_feels != null) { const v = num(this._config.best_max_feels); if (v === null) throw new Error("best_max_feels: use a number"); this._config.best_max_feels = v; }
     for (const k of ["beach_max_wave", "beach_max_uv", "best_max_uv"]) { const v = num(this._config[k]); if (v === null || v <= 0) throw new Error(`${k}: use a positive number`); this._config[k] = v; }
     this._lastKey = "";
@@ -1443,6 +1445,7 @@ TropicalWeatherCard.styles = `
   :host { --gold: #d4af37; }
   ha-card { display: block; overflow: hidden; background: #141416; color: #e8e8ea; border-radius: 12px; border: none;
     box-shadow: 0px 0px 15px 3px rgba(255, 215, 0, 0.8); font-family: var(--paper-font-body1_-_font-family, Roboto, sans-serif); }
+  :host([noglow]) ha-card { box-shadow: var(--ha-card-box-shadow, none); }
   .hero { position: relative; height: 244px; }
   .skyhost, .sky { position: absolute; inset: 0; width: 100%; height: 100%; }
   .skyhost { background-size: cover; background-position: center; background-repeat: no-repeat; }

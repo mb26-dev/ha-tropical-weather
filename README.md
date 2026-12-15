@@ -198,6 +198,7 @@ radar_card:
 | `insights` | `true` | Day planner row (paws, best time, laundry, mosquitoes). |
 | `show_hours` | `24` | Hours in the hourly chart. |
 | `show_hours_compact` | `3` | Hours shown on narrow cards (below 520 px, e.g. phones): big columns with time, icon, temperature, rain probability and amount instead of the chart. 1 to 6. |
+| `glow` | `true` | Gold glow around the card. `false` uses your theme's normal card shadow instead. |
 | `asset_path` | – | Folder with an alternative icon and background pack, see below. |
 
 ### Observed weather from cameras
