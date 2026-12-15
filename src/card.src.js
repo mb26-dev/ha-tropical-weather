@@ -4,7 +4,7 @@
  * A weather card built for the tropics: monsoon, heat, cyclones, thunderstorms,
  * tides and what the weather means for your day. MIT License.
  */
-const TWC_VERSION = "1.7.3";
+const TWC_VERSION = "1.7.4";
 
 /*__I18N__*/
 let LANG = "en";
@@ -1056,17 +1056,25 @@ class TropicalWeatherCard extends HTMLElement {
       const pos = (v) => ((v - a) / (b - a)) * 100;
       // labels are placed in three lanes (below, above, lower) so that close values never overlap;
       // the gold local label always takes the lane above the line
-      const sorted = vals.map((x) => ({ ...x, p: pos(x.v) })).sort((x, y) => x.p - y.p);
+      // models with (almost) the same value share one dot and one label, e.g. "OWM · TMD"
+      const sorted = [];
+      vals.map((x) => ({ ...x, p: pos(x.v) })).sort((x, y) => x.p - y.p).forEach((x) => {
+        const last = sorted[sorted.length - 1];
+        if (last && x.p - last.p < 3) { last.n += " · " + x.n; last.vs.push(x.v); last.p = (last.p * (last.vs.length - 1) + x.p) / last.vs.length; }
+        else sorted.push({ ...x, vs: [x.v] });
+      });
       const locP = local[m.k] != null ? pos(local[m.k]) : null;
       const GAP = 17;
       const lanes = { below: [], up: locP === null ? [] : [locP], low: [] };
-      const free = (lane, p) => lanes[lane].every((q) => Math.abs(q - p) >= GAP);
+      const room = (lane, p) => Math.min(Infinity, ...lanes[lane].map((q) => Math.abs(q - p)));
       sorted.forEach((x) => {
-        x.lane = ["below", "up", "low"].find((l) => free(l, x.p)) || "low";
+        // first lane with enough room, otherwise the lane where the nearest label is farthest away
+        const order = ["below", "up", "low"];
+        x.lane = order.find((l) => room(l, x.p) >= GAP) || order.reduce((b, l) => (room(l, x.p) > room(b, x.p) ? l : b), "low");
         lanes[x.lane].push(x.p);
       });
       const deep = sorted.some((x) => x.lane === "low");
-      const dots = sorted.map((x) => `<span class="dot${x.lane === "below" ? "" : " " + x.lane}" style="left:${x.p}%" title="${esc(x.n)}: ${x.v.toFixed(m.dec)}${m.unit}"><i>${esc(x.n)}</i></span>`).join("")
+      const dots = sorted.map((x) => `<span class="dot${x.lane === "below" ? "" : " " + x.lane}" style="left:${x.p}%" title="${esc(x.n)}: ${x.vs.map((v) => v.toFixed(m.dec)).join(" / ")}${m.unit}"><i>${esc(x.n)}</i></span>`).join("")
         + (local[m.k] != null ? `<span class="dot loc" style="left:${pos(local[m.k])}%" title="${T("measured")}: ${local[m.k].toFixed(m.dec)}${m.unit}"><i>${T("local")}</i></span>` : "");
       const shown = local[m.k] != null ? local[m.k] : med;
       return `<div class="cons">
