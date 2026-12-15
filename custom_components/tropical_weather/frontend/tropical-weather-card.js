@@ -4,7 +4,7 @@
  * A weather card built for the tropics: monsoon, heat, cyclones, thunderstorms,
  * tides and what the weather means for your day. MIT License.
  */
-const TWC_VERSION = "1.7.3";
+const TWC_VERSION = "1.8.0";
 
 // ---------- Translations ----------
 // Compact source: every language lists its strings in the order of the *_KEYS arrays below.
@@ -522,7 +522,7 @@ class TropicalWeatherCard extends HTMLElement {
     if (typeof this._config.alert_areas === "string") this._config.alert_areas = [this._config.alert_areas];
     if (!this._config.sources.includes(this._config.weather)) this._config.sources.unshift(this._config.weather);
     const ap = this._config.asset_path;
-    if (ap != null && !/^[A-Za-z0-9_\-./~%]+$/.test(String(ap))) throw new Error("asset_path: use a plain path such as /local/tropical-weather/photoreal");
+    if (ap != null && !/^[A-Za-z0-9_\-./~%]+$/.test(String(ap))) throw new Error("asset_path: use a plain path such as /tropical_weather/photoreal");
     if (ap) this._config.asset_path = String(ap).replace(/\/+$/, "");
     for (const k of ["beach_max_wave", "beach_max_uv"]) { const v = num(this._config[k]); if (v === null || v <= 0) throw new Error(`${k}: use a positive number`); this._config[k] = v; }
     this._lastKey = "";
@@ -1858,7 +1858,9 @@ TropicalWeatherCard.styles = `
   @media (prefers-reduced-motion: reduce) { .alert, .tile.hot { animation: none; } }
 `;
 
-customElements.define("tropical-weather-card", TropicalWeatherCard);
-window.customCards = window.customCards || [];
-window.customCards.push({ type: "tropical-weather-card", name: "Tropical Weather Card", description: "A weather card built for the tropics: heat index, rain outlook, thunderstorm tracking, tides and day planning in 19 languages", preview: true });
+if (!customElements.get("tropical-weather-card")) {
+  customElements.define("tropical-weather-card", TropicalWeatherCard);
+  window.customCards = window.customCards || [];
+  window.customCards.push({ type: "tropical-weather-card", name: "Tropical Weather Card", description: "A weather card built for the tropics: heat index, rain outlook, thunderstorm tracking, tides and day planning in 19 languages", preview: true });
+}
 console.info(`%c TROPICAL-WEATHER-CARD %c v${TWC_VERSION} `, "background:#d4af37;color:#000;font-weight:700", "background:#141416;color:#d4af37");

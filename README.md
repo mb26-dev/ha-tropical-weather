@@ -8,7 +8,7 @@ Monsoon downpours · heat stress · thunderstorms · cyclones · tides · and wh
 <p align="center">
   <a href="https://github.com/hacs/integration"><img src="https://img.shields.io/badge/HACS-Default-41BDF5.svg" alt="HACS Default"></a>
   <img src="https://img.shields.io/badge/Home%20Assistant-2024.1%2B-03a9f4" alt="Home Assistant 2024.1+">
-  <a href="https://github.com/mb26-dev/ha-tropical-weather/releases"><img src="https://raw.githubusercontent.com/mb26-dev/ha-tropical-weather/main/.github/badge-release.svg" alt="Release v1.7.3"></a>
+  <a href="https://github.com/mb26-dev/ha-tropical-weather/releases"><img src="https://raw.githubusercontent.com/mb26-dev/ha-tropical-weather/main/.github/badge-release.svg" alt="Release v1.8.0"></a>
   <img src="https://img.shields.io/badge/languages-19-d4af37" alt="19 languages">
   <a href="https://ko-fi.com/mb26dev"><img src="https://img.shields.io/badge/Ko--fi-Buy%20me%20a%20coffee-FF5E5B?logo=ko-fi&logoColor=white" alt="Buy me a coffee on Ko-fi"></a>
 </p>
@@ -87,24 +87,36 @@ Most weather cards are made for four seasons. In the tropics the questions are d
 
 ### HACS (recommended)
 
-[![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=mb26-dev&repository=ha-tropical-weather&category=plugin)
+[![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=mb26-dev&repository=ha-tropical-weather&category=integration)
 
 1. Open **HACS** in Home Assistant, search for **Tropical Weather Card** and install it.
-2. Reload the browser.
+2. Restart Home Assistant.
+3. **Settings → Devices & services → Add integration → Tropical Weather Card**. This loads the card in every dashboard, no resource to add by hand.
+4. Reload the browser.
 
 <details>
 <summary>Not showing up in HACS yet? Add it as a custom repository</summary>
 
-1. HACS → ⋮ → **Custom repositories** → add `https://github.com/mb26-dev/ha-tropical-weather`, type **Dashboard**.
-2. Install **Tropical Weather Card** and reload the browser.
+1. HACS → ⋮ → **Custom repositories** → add `https://github.com/mb26-dev/ha-tropical-weather`, type **Integration**.
+2. Install **Tropical Weather Card** and continue with step 2 above.
+
+</details>
+
+<details>
+<summary>Upgrading from 1.7 or older (installed as a dashboard card)</summary>
+
+Since 1.8.0 the card comes with a small integration that loads it for you.
+
+1. Remove the old **Tropical Weather Card** download in HACS, or delete the resource `/local/.../tropical-weather-card.js` under **Settings → Dashboards → ⋮ → Resources**.
+2. Install it again as above. Your card configs stay as they are.
+3. Using the photorealistic pack? Change `asset_path` to `/tropical_weather/photoreal`.
 
 </details>
 
 ### Manual
 
-1. Copy `dist/tropical-weather-card.js` to `/config/www/tropical-weather/`.
-2. **Settings → Dashboards → ⋮ → Resources → Add resource**: `/local/tropical-weather/tropical-weather-card.js`, type **JavaScript module**.
-3. Reload the browser.
+1. Copy `custom_components/tropical_weather` to `/config/custom_components/`.
+2. Restart Home Assistant and add the integration as in step 3 above.
 
 ## Configuration
 
@@ -344,10 +356,10 @@ Mount the light sensor where it sees the open sky and gets no shade from walls o
 
 ### Photorealistic pack
 
-The card ships with animated vector icons. A photorealistic icon and sky pack is included in `dist/photoreal`. Copy that folder to `/config/www/tropical-weather/photoreal` and set:
+The card ships with animated vector icons. A photorealistic icon and sky pack comes with the integration. To use it, set:
 
 ```yaml
-asset_path: /local/tropical-weather/photoreal
+asset_path: /tropical_weather/photoreal
 ```
 
 ### Languages
@@ -367,7 +379,7 @@ Codes: `en de th vi id ms fil km lo my zh-Hans zh-Hant ja ko hi bn ne si ta`. Co
 
 ## Development
 
-The card is plain JavaScript without a build toolchain. `src/card.src.js` holds the card, `src/i18n.js` the translations. `python build.py` combines them into `dist/tropical-weather-card.js`.
+The card is plain JavaScript without a build toolchain. `src/card.src.js` holds the card, `src/i18n.js` the translations. `python build.py` combines them into `custom_components/tropical_weather/frontend/tropical-weather-card.js`, which the integration serves.
 
 ## License
 

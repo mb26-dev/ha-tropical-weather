@@ -7,15 +7,36 @@ on:
     - cron: "0 3 * * 1"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
+  hassfest:
+    name: Hassfest
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: home-assistant/actions/hassfest@master
+      - name: Brand images as strict as the HACS default check
+        run: |
+          set -o pipefail
+          docker run --rm -v "$PWD:/github/workspace" ghcr.io/home-assistant/hassfest:latest \
+            --integration-path /github/workspace/custom_components/tropical_weather 2>&1 | tee hassfest.log
+          if grep -q "\[BRAND_IMAGES\]" hassfest.log; then
+            echo "::error::hassfest reports brand image warnings; the HACS default check rejects them"
+            exit 1
+          fi
+
   hacs:
+    name: HACS
     runs-on: ubuntu-latest
     steps:
       - uses: hacs/action@main
         with:
-          category: plugin
+          category: integration
 
   build:
+    name: Card build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -25,10 +46,11 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: "22"
-      - name: dist is up to date with src
+      - name: Card is up to date with src
         run: |
-          cp dist/tropical-weather-card.js /tmp/committed.js
+          F=custom_components/tropical_weather/frontend/tropical-weather-card.js
+          cp $F /tmp/committed.js
           python build.py
-          cmp dist/tropical-weather-card.js /tmp/committed.js
-      - name: syntax check
-        run: node --check dist/tropical-weather-card.js
+          cmp $F /tmp/committed.js
+      - name: Syntax check
+        run: node --check custom_components/tropical_weather/frontend/tropical-weather-card.js
