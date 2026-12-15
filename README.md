@@ -48,7 +48,7 @@ Most weather cards are made for four seasons. In the tropics the questions are d
   </tr>
 </table>
 
-<sub>The screenshots show live data from Ao Nang, Thailand, with the photorealistic pack. The thunderstorm is simulated.</sub>
+<sub>The screenshots show live data with the photorealistic pack. The thunderstorm is simulated.</sub>
 
 ## Features
 
@@ -136,7 +136,7 @@ lightning_counter: sensor.home_lightning_counter
 lightning_azimuth: sensor.home_lightning_azimuth
 cyclone: sensor.nearest_tropical_cyclone
 observed_condition: input_select.sky_check   # what a camera sees right now
-dengue: sensor.dengue_krabi_level            # Mosquito Watch
+dengue: sensor.dengue_bangkok_level            # Mosquito Watch
 breeding: sensor.mosquito_breeding_outlook   # Mosquito Watch, measured breeding pressure
 beach: true                                  # beach time tile
 waves: sensor.current_wave_height            # wave height in m
@@ -144,7 +144,7 @@ nowcast: sensor.pirate_weather_nowcast       # minute-by-minute rain, see below
 alerts:                       # official warnings banner
   - auto                      # every CAP alert sensor
   - event.latest_alerts_from_thai_meteorological_department_tmd
-alert_areas: [TH-81, TH-83]   # ISO 3166-2 codes or area names
+alert_areas: [TH-10]   # ISO 3166-2 codes or area names
 radar_card:
   type: custom:radarwise-card
   entity: weather.pirateweather
@@ -184,7 +184,7 @@ radar_card:
 | `beach_max_uv` | `8` | Hours from this UV index on do not count as beach time. |
 | `nowcast` | – | A sensor with a minute-by-minute rain forecast (lists older than 15 minutes are ignored) in its `data` (or `minutely`) attribute: a list of `{time, precipIntensity, precipProbability}` as Pirate Weather delivers it. A minute counts as rain from 0.1 mm/h at 50 % probability. When rain starts within the next hour the rain banner shows when and for how long, or when it stops. A dry observation (`observed_condition`, `rain_rate`, `illuminance`) beats rain the forecast puts on the current minutes. See [Rain in the next hour](#rain-in-the-next-hour). |
 | `alerts` | – | Warning entities for the banner. `auto` adds every CAP alert sensor (an entity with `severity` and `geocodes` or `identifier`). Also accepts event entities (feedreader), Meteoalarm and plain sensors whose state is the warning. |
-| `alert_areas` | – | Only show warnings whose `geocodes` or area description contain one of these codes or names (e.g. `TH-81`, `Krabi`). Warnings without area information are always shown. |
+| `alert_areas` | – | Only show warnings whose `geocodes` or area description contain one of these codes or names (e.g. `TH-10`, `Bangkok`). Warnings without area information are always shown. |
 | `alert_min_severity` | `minor` | Lowest severity shown: `minor`, `moderate`, `severe` or `extreme`. Warnings without a severity count as `minor`. |
 | `alert_max_age` | `24` | Hours an event entity (e.g. a feed item) stays visible when it has no expiry time. |
 | `wind_gust` | weather attribute | Gust sensor in km/h; by default `wind_gust_speed` of the weather entity. |
