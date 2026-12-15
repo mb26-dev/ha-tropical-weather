@@ -780,8 +780,8 @@ class TropicalWeatherCard extends HTMLElement {
     const dayOf = (w) => cap(dayKey(w.start) === today ? T("today") : T("tomorrow"));
     const w1 = wins[0], w2 = wins[1];
     const wNow = wv && wv.now !== null ? T("waves", { w: wv.now.toFixed(1) }) : "";
-    const tNow = tide ? (tide.rising ? "▲" : "▼") : "";
-    const extra = [wNow, tNow].filter(Boolean).join(" ");
+    const tNow = tide ? (tide.rising ? "▲ " + T("rising") : "▼ " + T("falling")) : "";
+    const extra = [wNow, tNow].filter(Boolean).join(" · ");
     const sub = w1 ? dayOf(w1) + (w2 && dayOf(w2) === dayOf(w1) ? ` · + ${span(w2)}` : "") : T("none_today");
     return `<div class="tile ins"><span class="tl">${T("beach")}</span><img class="tic" src="${TILE_ICONS.beach}" alt=""><b class="sm">${w1 ? span(w1) : "–"}</b><span class="ts">${sub}</span>${extra ? `<span class="ts dgl">${extra}</span>` : ""}</div>`;
   }
