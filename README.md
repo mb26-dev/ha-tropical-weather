@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="images/banner.jpg" alt="Tropical Weather Card" width="100%">
+  <img src="https://raw.githubusercontent.com/mb26-dev/ha-tropical-weather/main/images/banner.jpg" alt="Tropical Weather Card" width="100%">
 </p>
 
 <p align="center"><b>A Home Assistant weather card built for the tropics</b><br>
@@ -8,7 +8,7 @@ Monsoon downpours · heat stress · thunderstorms · cyclones · tides · and wh
 <p align="center">
   <a href="https://github.com/hacs/integration"><img src="https://img.shields.io/badge/HACS-Default-41BDF5.svg" alt="HACS Default"></a>
   <img src="https://img.shields.io/badge/Home%20Assistant-2024.1%2B-03a9f4" alt="Home Assistant 2024.1+">
-  <a href="https://github.com/mb26-dev/ha-tropical-weather/releases"><img src=".github/badge-release.svg" alt="Release v1.6.1"></a>
+  <a href="https://github.com/mb26-dev/ha-tropical-weather/releases"><img src="https://raw.githubusercontent.com/mb26-dev/ha-tropical-weather/main/.github/badge-release.svg" alt="Release v1.7.0"></a>
   <img src="https://img.shields.io/badge/languages-19-d4af37" alt="19 languages">
   <a href="https://ko-fi.com/mb26dev"><img src="https://img.shields.io/badge/Ko--fi-Buy%20me%20a%20coffee-FF5E5B?logo=ko-fi&logoColor=white" alt="Buy me a coffee on Ko-fi"></a>
 </p>
@@ -22,21 +22,21 @@ Most weather cards are made for four seasons. In the tropics the questions are d
 <table>
   <tr>
     <td align="center" valign="top" width="58%">
-      <img src="images/card-desktop.jpg" alt="Tropical Weather Card on a wide dashboard column" width="100%"><br>
+      <img src="https://raw.githubusercontent.com/mb26-dev/ha-tropical-weather/main/images/card-desktop.jpg" alt="Tropical Weather Card on a wide dashboard column" width="100%"><br>
       <sub><b>Wide column</b> – sky scene, rain outlook, day planner, tropical tiles, wind compass with 24 h graph, week strip and hourly chart.</sub>
     </td>
     <td align="center" valign="top" width="21%">
-      <img src="images/card-phone.jpg" alt="Tropical Weather Card on a phone" width="100%"><br>
+      <img src="https://raw.githubusercontent.com/mb26-dev/ha-tropical-weather/main/images/card-phone.jpg" alt="Tropical Weather Card on a phone" width="100%"><br>
       <sub><b>Phone</b> – the layout adapts to the card width.</sub>
     </td>
     <td align="center" valign="top" width="21%">
-      <img src="images/card-thai.jpg" alt="Tropical Weather Card in Thai" width="100%"><br>
+      <img src="https://raw.githubusercontent.com/mb26-dev/ha-tropical-weather/main/images/card-thai.jpg" alt="Tropical Weather Card in Thai" width="100%"><br>
       <sub><b>Thai</b> – one of 19 languages.</sub>
     </td>
   </tr>
   <tr>
     <td colspan="3" align="center">
-      <img src="images/storm.jpg" alt="Thunderstorm approaching banner" width="70%"><br>
+      <img src="https://raw.githubusercontent.com/mb26-dev/ha-tropical-weather/main/images/storm.jpg" alt="Thunderstorm approaching banner" width="70%"><br>
       <sub><b>Thunderstorm tracking</b> – the card follows the strikes and tells you when the storm will be overhead.</sub>
     </td>
   </tr>
@@ -56,7 +56,9 @@ Most weather cards are made for four seasons. In the tropics the questions are d
 - **Asphalt / paws** – estimated road surface temperature from air temperature, solar radiation and wind. Red above 52 °C (paw burns within a minute) with the time it is safe to walk again.
 - **Best time outside** – the dry, cooler windows of the next hours, from dawn on, without thunderstorms.
 - **Laundry** – does it dry outside today, until when, or not at all.
-- **Mosquitoes** – Aedes (dengue) biting risk for the current hour: breeding conditions from temperature, humidity and rain, combined with the time of day (peaks after sunrise and before sunset), heat, wind and rain. Shows the next peak biting window. Optionally the real dengue situation in your province from Thailand's national disease surveillance ([Mosquito Watch Thailand](https://github.com/mb26-dev/ha-dengue-watch)).
+- **Mosquitoes** – Aedes (dengue) biting risk for the current hour: breeding conditions from temperature, humidity and rain, combined with the time of day (peaks after sunrise and before sunset), heat, wind and rain. Shows the next peak biting window. With the `breeding` option the breeding pressure comes from rain actually measured over the last 14 days instead of the forecast. Optionally the real dengue situation in your province from Thailand's national disease surveillance ([Mosquito Watch](https://github.com/mb26-dev/ha-mosquito-watch)).
+- **Beach time** (opt-in) – the next window for the beach: daylight, dry, no thunder, UV and waves below your limits and not near low tide. Shows the current wave height and whether the tide is rising or falling.
+- **Rain in the next hour** – with a minute-by-minute forecast (e.g. Pirate Weather minutely) the rain banner says when rain starts and how long it lasts, or when it stops: *Rain from approx. 15:40 · approx. 25 min*.
 
 **Official warnings**
 - **Warning banner** – shows the warnings of your national weather service on top of the card, coloured by severity (advisory, moderate, severe, extreme), with validity, instructions and a link to the bulletin. Works with CAP alert sensors (e.g. the [CAP Alerts](https://github.com/seevee/cap_alerts) integration with its WMO source, which includes TMD and many other national weather services), Meteoalarm, feedreader events and any sensor with a warning text. Filter it to your province or region with `alert_areas`.
@@ -128,7 +130,11 @@ lightning_counter: sensor.home_lightning_counter
 lightning_azimuth: sensor.home_lightning_azimuth
 cyclone: sensor.nearest_tropical_cyclone
 observed_condition: input_select.sky_check   # what a camera sees right now
-dengue: sensor.dengue_krabi_level            # Mosquito Watch Thailand
+dengue: sensor.dengue_krabi_level            # Mosquito Watch
+breeding: sensor.mosquito_breeding_outlook   # Mosquito Watch, measured breeding pressure
+beach: true                                  # beach time tile
+waves: sensor.current_wave_height            # wave height in m
+nowcast: sensor.pirate_weather_nowcast       # minute-by-minute rain, see below
 alerts:                       # official warnings banner
   - auto                      # every CAP alert sensor
   - event.latest_alerts_from_thai_meteorological_department_tmd
@@ -164,7 +170,13 @@ radar_card:
 | `illuminance_factor` | `120` | Lux per W/m² used for the clear-sky illuminance. Raise it if the sensor shows *Sunny* under a hazy sky, lower it if it never reaches *Sunny* in full sun. |
 | `illuminance_max` | – | The highest value your sensor can report (e.g. `65535`). At that value it counts as full sun, so a saturated sensor does not look like clouds. |
 | `observed_max_age` | – | Minutes after which `observed_condition` counts as outdated. Without it the card trusts the observation as long as it holds a condition, so the source should switch to `unknown` when it stops observing (at night, on errors). If the entity has a `checked_at` attribute (ISO time of the last check), the age is taken from it, with 45 minutes as default. |
-| `dengue` | – | Dengue level sensor of [Mosquito Watch Thailand](https://github.com/mb26-dev/ha-dengue-watch). The mosquito tile then also shows the dengue situation in your province: *below normal*, *normal*, *elevated* or *high*, with the cases of the last 4 weeks. |
+| `dengue` | – | Dengue level sensor of [Mosquito Watch](https://github.com/mb26-dev/ha-mosquito-watch). The mosquito tile then also shows the dengue situation in your province: *below normal*, *normal*, *elevated* or *high*, with the cases of the last 4 weeks. |
+| `breeding` | – | Breeding outlook sensor of [Mosquito Watch](https://github.com/mb26-dev/ha-mosquito-watch) 0.3 or later (`sensor.mosquito_breeding_outlook`). Its score (rain of the last 14 days, temperature and humidity measured at your home) replaces the forecast-based breeding pressure of the mosquito tile, which then shows *Breeding: Low / Moderate / High*. The tile still combines it with the biting activity of the current hour. |
+| `beach` | `false` | Shows the *Beach time* tile. Needs `tide` and/or `waves`. An hour counts as good from 6 to 19 h with the sun above 5°, under 30 % rain, no thunder, UV below `beach_max_uv`, waves below `beach_max_wave` and the tide at 30 % of the local range or more. |
+| `waves` | – | Wave height in m: a plain sensor, or a [Sea State Forecast](https://github.com/mb26-dev/ha-sea-state) sensor with a `wave_height_m` attribute. An hourly list in a `forecast` attribute (`time` or `datetime` with `wave_height` or `wave_height_m`) is used when present. |
+| `beach_max_wave` | `1.0` | Highest wave height in m for beach time. |
+| `beach_max_uv` | `8` | Hours from this UV index on do not count as beach time. |
+| `nowcast` | – | A sensor with a minute-by-minute rain forecast in its `data` (or `minutely`) attribute: a list of `{time, precipIntensity, precipProbability}` as Pirate Weather delivers it. A minute counts as rain from 0.1 mm/h at 50 % probability. When rain starts within the next hour the rain banner shows when and for how long, or when it stops. A dry observation (`observed_condition`, `rain_rate`, `illuminance`) beats rain the forecast puts on the current minutes. See [Rain in the next hour](#rain-in-the-next-hour). |
 | `alerts` | – | Warning entities for the banner. `auto` adds every CAP alert sensor (an entity with `severity` and `geocodes` or `identifier`). Also accepts event entities (feedreader), Meteoalarm and plain sensors whose state is the warning. |
 | `alert_areas` | – | Only show warnings whose `geocodes` or area description contain one of these codes or names (e.g. `TH-81`, `Krabi`). Warnings without area information are always shown. |
 | `alert_min_severity` | `minor` | Lowest severity shown: `minor`, `moderate`, `severe` or `extreme`. Warnings without a severity count as `minor`. |
@@ -255,7 +267,30 @@ mode: single
 
 Cameras that only stream (RTSP, go2rtc) can be added as a *Generic Camera* with a still image URL such as `http://<go2rtc-host>:1984/api/frame.jpeg?src=<stream>`.
 
-### Your own sensors: rain gauge and light sensor
+### Rain in the next hour
+
+Pirate Weather has a minute-by-minute forecast for the next 60 minutes. The Pirate Weather integration only shows its text summary, so the minutes come from a small REST sensor. Put this into a package (or the `rest:` section of `configuration.yaml`):
+
+```yaml
+# secrets.yaml
+pirate_weather_minutely_url: "https://api.pirateweather.net/forecast/YOUR_API_KEY/LATITUDE,LONGITUDE?exclude=currently,hourly,daily,alerts,flags&units=si"
+```
+
+```yaml
+rest:
+  - resource: !secret pirate_weather_minutely_url
+    scan_interval: 600
+    sensor:
+      - name: "Pirate Weather Nowcast"
+        value_template: "{{ (value_json.minutely.summary | default('unknown'))[:250] }}"
+        json_attributes_path: "$.minutely"
+        json_attributes:
+          - data
+```
+
+Then set `nowcast: sensor.pirate_weather_nowcast`. Every 10 minutes is about 4,300 calls a month; add them to the calls of the Pirate Weather integration when you plan your API quota. The minute list is large, so exclude the sensor from the recorder.
+
+## Your own sensors: rain gauge and light sensor
 
 A camera has to guess; a rain gauge and a light sensor measure. When both are set, the card decides the current weather in this order:
 

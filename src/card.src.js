@@ -4,7 +4,7 @@
  * A weather card built for the tropics: monsoon, heat, cyclones, thunderstorms,
  * tides and what the weather means for your day. MIT License.
  */
-const TWC_VERSION = "1.6.1";
+const TWC_VERSION = "1.7.0";
 
 /*__I18N__*/
 let LANG = "en";
@@ -262,6 +262,12 @@ class TropicalWeatherCard extends HTMLElement {
       illuminance_factor: 120,
       illuminance_max: null,
       dengue: null,
+      breeding: null,
+      beach: false,
+      waves: null,
+      beach_max_wave: 1.0,
+      beach_max_uv: 8,
+      nowcast: null,
     }, config);
     if (typeof this._config.alerts === "string") this._config.alerts = [this._config.alerts];
     if (typeof this._config.alert_areas === "string") this._config.alert_areas = [this._config.alert_areas];
@@ -269,6 +275,7 @@ class TropicalWeatherCard extends HTMLElement {
     const ap = this._config.asset_path;
     if (ap != null && !/^[A-Za-z0-9_\-./~%]+$/.test(String(ap))) throw new Error("asset_path: use a plain path such as /local/tropical-weather/photoreal");
     if (ap) this._config.asset_path = String(ap).replace(/\/+$/, "");
+    for (const k of ["beach_max_wave", "beach_max_uv"]) { const v = num(this._config[k]); if (v === null || v <= 0) throw new Error(`${k}: use a positive number`); this._config[k] = v; }
     this._lastKey = "";
   }
 
@@ -279,7 +286,7 @@ class TropicalWeatherCard extends HTMLElement {
     this._hass = hass;
     if (first || this._subscribedTo !== this._subKey()) this._subscribe();
     const c = this._config;
-    const ids = [...c.sources, c.temperature, c.humidity, c.tide, c.sun, c.sea_temperature, c.pressure, c.pressure_trend, c.lightning_distance, c.lightning_counter, c.lightning_azimuth, c.cyclone, c.wind_gust, c.observed_condition, c.rain_rate, c.illuminance, c.dengue, ...this._alertIds()].filter(Boolean);
+    const ids = [...c.sources, c.temperature, c.humidity, c.tide, c.sun, c.sea_temperature, c.pressure, c.pressure_trend, c.lightning_distance, c.lightning_counter, c.lightning_azimuth, c.cyclone, c.wind_gust, c.observed_condition, c.rain_rate, c.illuminance, c.dengue, c.breeding, c.waves, c.nowcast, ...this._alertIds()].filter(Boolean);
     if (this._radarEl) this._radarEl.hass = hass;
     this._trackLightning(first);
     const key = ids.map((id) => { const s = hass.states[id]; return s ? s.last_updated + s.state : "x"; }).join("|");
@@ -463,6 +470,103 @@ class TropicalWeatherCard extends HTMLElement {
     const prov = (LANG === "th" && st.attributes.province_th) || st.attributes.province || "";
     const text = T("dengue", { p: prov, l: trusted(T("dg_" + st.state)), n: n ?? "–" }).replace(/ +([:：])/, "$1");
     return `<span class="ts dgl" style="color:${col}"${tip}>${text}</span>`;
+  }
+
+  // breeding pressure from the Mosquito Watch breeding outlook sensor (state low / moderate / high, attribute score 0-100)
+  _breeding() {
+    const st = this._state(this._config.breeding);
+    if (!st || !["low", "moderate", "high"].includes(st.state)) return null;
+    const score = num(st.attributes.score);
+    const sc = score !== null ? Math.max(0, Math.min(5, score / 20)) : { low: 1, moderate: 3, high: 5 }[st.state];
+    const col = { low: "#4caf50", moderate: "#ffc107", high: "#f44336" }[st.state];
+    const r7 = num(st.attributes.rain_last_7_days), r14 = num(st.attributes.rain_8_to_14_days_ago);
+    const tip = r7 !== null && r14 !== null ? ` title="${esc((r7 + r14).toFixed(1))} mm / 14 d${score !== null ? " · " + esc(Math.round(score)) : ""}"` : "";
+    return { sc, html: `<span class="ts dgl" style="color:${col}"${tip}>${T("breeding", { l: trusted(T("uv." + st.state)) })}</span>` };
+  }
+
+  // wave height in m: a plain sensor (state in m) or a Sea State sensor with a wave_height_m attribute;
+  // an hourly list in the forecast attribute ({time|datetime, wave_height|wave_height_m}) is used when present
+  _waves() {
+    const st = this._state(this._config.waves);
+    if (!st) return null;
+    const a = st.attributes || {};
+    const now = num(st.state) ?? num(a.wave_height_m) ?? num(a.wave_height);
+    const fc = Array.isArray(a.forecast) ? a.forecast.map((x) => {
+      if (!x || typeof x !== "object") return null;
+      const t = typeof x.time === "number" ? x.time * (x.time < 1e12 ? 1000 : 1) : Date.parse(x.time ?? x.datetime);
+      const h = num(x.wave_height) ?? num(x.wave_height_m);
+      return Number.isFinite(t) && h !== null ? { t, h } : null;
+    }).filter(Boolean).sort((p, q) => p.t - q.t) : [];
+    if (now === null && !fc.length) return null;
+    const at = (t) => { if (fc.length) { let best = null; for (const x of fc) if (Math.abs(x.t - t) <= 3 * 3600000 && (!best || Math.abs(x.t - t) < Math.abs(best.t - t))) best = x; if (best) return best.h; } return now; };
+    return { now, at };
+  }
+
+  _beachTile(rows, dayKey, today, cap) {
+    const c = this._config, { lat, lon } = this._geo();
+    const tide = this._tideNow(), wv = this._waves();
+    if (!tide && !wv) return "";
+    // share of the local tidal range: 0 = low water, 1 = high water
+    const tideFrac = (t) => {
+      if (!tide) return 1;
+      const h = tide.heightAt(t);
+      const near = tide.p.filter((x) => Math.abs(x.t - t) <= 13 * 3600000).map((x) => x.h);
+      if (h === null || near.length < 2) return 1;
+      const lo = Math.min(...near), hi = Math.max(...near);
+      return hi - lo < 0.05 ? 1 : (h - lo) / (hi - lo);
+    };
+    const ok = (r) => {
+      const lh = this._localHour(r.t), mid = r.t + 1800000;
+      if (lh < 6 || lh > 18 || sunElevation(mid, lat, lon) < 5) return false;
+      if (r.pp >= 30 || r.storm || (r.uv ?? 0) >= c.beach_max_uv) return false;
+      const w = wv ? wv.at(mid) : null;
+      if (w !== null && w >= c.beach_max_wave) return false;
+      return tideFrac(mid) >= 0.3;
+    };
+    const now = Date.now();
+    const good = rows.filter((r) => r.t + 3600000 > now && ok(r));
+    const wins = [];
+    for (const r of good) { const w = wins[wins.length - 1]; if (w && r.t - w.end <= 3600000) w.end = r.t; else wins.push({ start: r.t, end: r.t }); }
+    const span = (w) => `${w.start <= now ? T("now") : this._hh(w.start)}–${this._hh(w.end + 3600000)}`;
+    const dayOf = (w) => cap(dayKey(w.start) === today ? T("today") : T("tomorrow"));
+    const w1 = wins[0], w2 = wins[1];
+    const wNow = wv && wv.now !== null ? T("waves", { w: wv.now.toFixed(1) }) : "";
+    const tNow = tide ? (tide.rising ? "▲" : "▼") : "";
+    const extra = [wNow, tNow].filter(Boolean).join(" ");
+    const sub = w1 ? dayOf(w1) + (w2 && dayOf(w2) === dayOf(w1) ? ` · + ${span(w2)}` : "") : T("none_today");
+    return `<div class="tile ins"><span class="tl">${T("beach")}</span><img class="tic" src="${TILE_ICONS.beach}" alt=""><b class="sm">${w1 ? span(w1) : "–"}</b><span class="ts">${sub}</span>${extra ? `<span class="ts dgl">${extra}</span>` : ""}</div>`;
+  }
+
+  // minute-by-minute rain (e.g. Pirate Weather minutely): attribute data or minutely, a list of
+  // {time (unix s or ISO), precipIntensity mm/h, precipProbability 0-1}; only fresh lists are used
+  _nowcast() {
+    const st = this._state(this._config.nowcast);
+    if (!st) return null;
+    let list = st.attributes.data ?? st.attributes.minutely;
+    if (list && !Array.isArray(list) && Array.isArray(list.data)) list = list.data;
+    if (!Array.isArray(list)) return null;
+    const now = Date.now();
+    const m = list.slice(0, 180).map((x) => {
+      if (!x || typeof x !== "object") return null;
+      const t = typeof x.time === "number" ? x.time * (x.time < 1e12 ? 1000 : 1) : Date.parse(x.time ?? x.timeISO ?? x.datetime);
+      const i = num(x.precipIntensity) ?? num(x.precip_intensity) ?? num(x.precipitation) ?? num(x.intensity) ?? 0;
+      let p = num(x.precipProbability) ?? num(x.precip_probability) ?? num(x.probability) ?? 1;
+      if (p > 1) p /= 100;
+      return Number.isFinite(t) ? { t, wet: i >= 0.1 && p >= 0.5 } : null;
+    }).filter((x) => x && x.t + 60000 > now && x.t < now + 3 * 3600000).sort((a, b) => a.t - b.t);
+    if (m.length < 10 || m[0].t > now + 20 * 60000) return null;
+    const obs = this._observed();
+    // a camera, gauge or light sensor reporting dry right now beats "rain now" of the minute forecast
+    let k = 0;
+    if (obs && !obs.wet) while (k < m.length && m[k].t < now + 5 * 60000) k++;
+    const s = m.findIndex((x, i) => i >= k && x.wet);
+    if (s < 0 || m[s].t > now + 60 * 60000) return null;
+    let e = s; while (e + 1 < m.length && m[e + 1].wet) e++;
+    const open = e === m.length - 1;
+    const mins = Math.round((m[e].t + 60000 - Math.max(now, m[s].t)) / 60000);
+    const ends = open ? "60+" : String(mins);
+    if (m[s].t <= now + 60000) return T(open ? "nc_hour" : "nc_now", { t: this._fmtTime(new Date(m[e].t + 60000)) });
+    return T("nc_from", { t: this._fmtTime(new Date(m[s].t)), m: ends });
   }
 
   // probability used by the day insights: share of models expecting rain when several models are there
@@ -649,15 +753,21 @@ class TropicalWeatherCard extends HTMLElement {
     const rain48 = rows.reduce((s2, r) => s2 + r.mm, 0) + (num((this._daily || [])[0]?.precipitation) || 0);
     let sc = tm >= 26 && tm <= 32 ? 2 : tm >= 22 && tm <= 35 ? 1 : 0;
     sc += rh >= 70 ? 1 : 0; sc += rain48 >= 20 ? 2 : rain48 >= 5 ? 1 : 0;
+    // measured breeding pressure (Mosquito Watch: rain of the last 14 days, temperature, humidity) replaces the forecast estimate
+    const br = this._breeding();
+    if (br) sc = br.sc;
     const now = Date.now();
     const cur = rows.find((r) => r.t <= now && now < r.t + 3600000) || rows[0];
     const eNow = sunElevation(now, lat, lon);
     const actNow = mosquitoActivity(eNow, sunElevation(now + 1800000, lat, lon) > eNow, cur);
     const risk = (sc / 5) * actNow;
     const ml = risk >= 0.6 ? ["uv.high", "#f44336"] : risk >= 0.3 ? ["uv.moderate", "#ffc107"] : ["uv.low", "#4caf50"];
-    tiles.push(`<div class="tile ins"><span class="tl">${T("mosquitoes")}</span><img class="tic" src="${TILE_ICONS.mosq}" alt=""><b class="sm" style="color:${ml[1]}">${T(ml[0])}</b><span class="ts">${sc >= 2 ? this._biteText(rows, actNow) : "&nbsp;"}</span>${this._dengueLine()}</div>`);
+    tiles.push(`<div class="tile ins"><span class="tl">${T("mosquitoes")}</span><img class="tic" src="${TILE_ICONS.mosq}" alt=""><b class="sm" style="color:${ml[1]}">${T(ml[0])}</b><span class="ts">${sc >= 2 ? this._biteText(rows, actNow) : "&nbsp;"}</span>${br ? br.html : ""}${this._dengueLine()}</div>`);
 
-    return `<div class="tiles ins-row">${tiles.join("")}</div>`;
+    // 5) beach time (opt-in): daylight, dry, no thunder, UV and waves below the limits, not near low tide
+    if (this._config.beach) { const b = this._beachTile(rows, dayKey, today, cap); if (b) tiles.push(b); }
+
+    return `<div class="tiles ins-row${tiles.length === 5 ? " five" : ""}">${tiles.join("")}</div>`;
   }
 
   // Aedes biting peaks from the forecast hours: the sun-based peak window now, or the next one
@@ -1292,7 +1402,7 @@ class TropicalWeatherCard extends HTMLElement {
       ${lt && lt.near && storm.trend !== "approach" ? `<div class="alert bolt">${this._icon("lightning", 30)}<span>${T("lightning")} <b>${lt.d.toFixed(0)} km</b>${lt.az !== null ? ` ${T("to_the", { d: COMPASS[Math.round(lt.az / 45) % 8] })}` : ""} · ${T("strikes", { n: lt.n })}</span></div>` : ""}
       ${storm.trend === "approach" && lt && lt.active && (storm.eta <= 60 || lt.d <= 30) ? `<div class="alert bolt">${this._icon("lightning-rainy", 30)}<span>${T("storm_approach", { d: lt.az !== null ? COMPASS[Math.round(lt.az / 45) % 8] : "–", m: storm.eta })}</span></div>` : ""}
       ${storm.until && storm.until > Date.now() ? `<div class="alert bolt">${this._icon("lightning", 30)}<span>${T("stay_inside", { t: this._fmtTime(new Date(storm.until)) })}</span></div>` : ""}
-      <div class="rain ${rain.cls}">${this._icon(nightIcon(rain.icon, !sun.up), 30)}<span>${rain.text}</span></div>
+      ${((nc) => `<div class="rain ${nc && rain.cls === "ok" ? "info" : rain.cls}">${this._icon(nightIcon(nc && rain.cls === "ok" ? "rainy" : rain.icon, !sun.up), 30)}<span>${nc ? `<b class="nc">${nc}</b><br>` : ""}${rain.text}</span></div>`)(this._nowcast())}
       ${c.insights !== false ? this._insights(temp, ws) : ""}
       ${this._tiles(tiles, { ws, wb, gust: this._gust(), sources: c.sources })}
       ${c.show_week !== false ? this._weekStrip(this._daily) : ""}
@@ -1393,11 +1503,14 @@ TropicalWeatherCard.styles = `
   .content { container-type: inline-size; }
   .tiles { grid-auto-flow: row dense; }
   .ins-row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ins-row.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .rain b.nc { font-weight: 600; }
   .tile.ins { position: relative; }
   .tile.ins .tl { padding-right: 44px; }
   .tile.ins .tic { position: absolute; top: 5px; right: 5px; width: 44px; height: 44px; pointer-events: none; filter: drop-shadow(0 1px 3px rgba(0,0,0,.5)); }
   .tile b.sm { font-size: 17px; }
-  @container (max-width: 520px) { .ins-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @container (max-width: 660px) { .ins-row.five { grid-template-columns: repeat(3, minmax(0, 1fr)); } .ins-row.five .tile:last-child { grid-column: span 2; } }
+  @container (max-width: 520px) { .ins-row, .ins-row.five { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .content > :first-child { margin-top: -18px; position: relative; z-index: 2; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); background-color: rgba(20,24,32,.72); }
   .rng { display: flex; align-items: center; gap: 6px; justify-content: flex-end; font-size: 12px; margin-top: 3px; }
   .rng span { opacity: .8; }
