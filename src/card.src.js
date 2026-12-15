@@ -4,7 +4,7 @@
  * A weather card built for the tropics: monsoon, heat, cyclones, thunderstorms,
  * tides and what the weather means for your day. MIT License.
  */
-const TWC_VERSION = "1.7.6";
+const TWC_VERSION = "1.7.7";
 
 /*__I18N__*/
 let LANG = "en";
@@ -267,6 +267,8 @@ class TropicalWeatherCard extends HTMLElement {
       waves: null,
       beach_max_wave: 1.0,
       beach_max_uv: 8,
+      best_max_feels: null,
+      best_max_uv: 3,
       nowcast: null,
     }, config);
     if (typeof this._config.alerts === "string") this._config.alerts = [this._config.alerts];
@@ -275,7 +277,8 @@ class TropicalWeatherCard extends HTMLElement {
     const ap = this._config.asset_path;
     if (ap != null && !/^[A-Za-z0-9_\-./~%]+$/.test(String(ap))) throw new Error("asset_path: use a plain path such as /local/tropical-weather/photoreal");
     if (ap) this._config.asset_path = String(ap).replace(/\/+$/, "");
-    for (const k of ["beach_max_wave", "beach_max_uv"]) { const v = num(this._config[k]); if (v === null || v <= 0) throw new Error(`${k}: use a positive number`); this._config[k] = v; }
+    if (this._config.best_max_feels != null) { const v = num(this._config.best_max_feels); if (v === null) throw new Error("best_max_feels: use a number"); this._config.best_max_feels = v; }
+    for (const k of ["beach_max_wave", "beach_max_uv", "best_max_uv"]) { const v = num(this._config[k]); if (v === null || v <= 0) throw new Error(`${k}: use a positive number`); this._config[k] = v; }
     this._lastKey = "";
   }
 
@@ -709,8 +712,10 @@ class TropicalWeatherCard extends HTMLElement {
     // 2) best time outside: dry, below the hot band, no thunder, 05-22 h local
     // from civil dawn (sun above -6 deg) until 22 h local
     // comfortable outside: after dawn, until 22 h, dry, no thunder, UV below "high" and feels-like a step below the hot band
-    const comfy = hot - 3;
-    const good = rows.slice(0, 30).filter((r) => { const lh = this._localHour(r.t); return sunElevation(r.t, lat, lon) > -6 && lh <= 21 && lh >= 4 && r.pp < 30 && !r.storm && (r.app ?? 99) < comfy && (r.uv ?? 0) < 6; });
+    // default: feels-like within the "comfortable" band of the climate zone (tropical < 32 deg) and UV below 3 (no sun protection needed)
+    const comfy = this._config.best_max_feels ?? HEAT_BANDS[this._zone()][0][0];
+    const maxUv = this._config.best_max_uv;
+    const good = rows.slice(0, 30).filter((r) => { const lh = this._localHour(r.t); return sunElevation(r.t, lat, lon) > -6 && lh <= 21 && lh >= 4 && r.pp < 30 && !r.storm && (r.app ?? 99) < comfy && (r.uv ?? 0) < maxUv; });
     const wins = [];
     for (const r of good) {
       const w = wins[wins.length - 1];

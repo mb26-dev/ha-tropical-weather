@@ -8,7 +8,7 @@ Monsoon downpours · heat stress · thunderstorms · cyclones · tides · and wh
 <p align="center">
   <a href="https://github.com/hacs/integration"><img src="https://img.shields.io/badge/HACS-Default-41BDF5.svg" alt="HACS Default"></a>
   <img src="https://img.shields.io/badge/Home%20Assistant-2024.1%2B-03a9f4" alt="Home Assistant 2024.1+">
-  <a href="https://github.com/mb26-dev/ha-tropical-weather/releases"><img src="https://raw.githubusercontent.com/mb26-dev/ha-tropical-weather/main/.github/badge-release.svg?v=1.7.6" alt="Release v1.7.6"></a>
+  <a href="https://github.com/mb26-dev/ha-tropical-weather/releases"><img src="https://raw.githubusercontent.com/mb26-dev/ha-tropical-weather/main/.github/badge-release.svg?v=1.7.7" alt="Release v1.7.7"></a>
   <img src="https://img.shields.io/badge/languages-19-d4af37" alt="19 languages">
   <a href="https://ko-fi.com/mb26dev"><img src="https://img.shields.io/badge/Ko--fi-Buy%20me%20a%20coffee-FF5E5B?logo=ko-fi&logoColor=white" alt="Buy me a coffee on Ko-fi"></a>
 </p>
@@ -60,7 +60,7 @@ Most weather cards are made for four seasons. In the tropics the questions are d
 
 **Your day, planned**
 - **Asphalt / paws** – estimated road surface temperature from air temperature, solar radiation and wind. Red above 52 °C (paw burns within a minute) with the time it is safe to walk again.
-- **Best time outside** – the dry, cooler windows of the next hours, from dawn on, without thunderstorms.
+- **Best time outside** – the dry, comfortable windows of the next hours, from dawn on: no thunderstorm, feels-like within the comfortable band of your climate (below 32 °C in the tropics) and UV below 3, so you need no sun protection. Usually a morning and an evening window.
 - **Laundry** – does it dry outside today, until when, or not at all.
 - **Mosquitoes** – Aedes (dengue) biting risk for the current hour: breeding conditions from temperature, humidity and rain, combined with the time of day (peaks after sunrise and before sunset), heat, wind and rain. Shows the next peak biting window. With the `breeding` option the breeding pressure comes from rain actually measured over the last 14 days instead of the forecast. Optionally the real dengue situation in your region from [Mosquito Watch](https://github.com/mb26-dev/ha-mosquito-watch): weekly national surveillance data for Thailand, Brazil, Malaysia, Singapore and the United States, and monthly data for 85 countries worldwide.
 - **Beach time** (opt-in) – the next window for the beach: daylight, dry, no thunder, UV and waves below your limits and not near low tide. Shows the current wave height and whether the tide is rising or falling.
@@ -182,6 +182,8 @@ radar_card:
 | `waves` | – | Wave height in m: a plain sensor, or a [Sea State Forecast](https://github.com/mb26-dev/ha-sea-state) sensor with a `wave_height_m` attribute. An hourly list in a `forecast` attribute (`time` or `datetime` with `wave_height` or `wave_height_m`) is used when present. |
 | `beach_max_wave` | `1.0` | Highest wave height in m for beach time. |
 | `beach_max_uv` | `8` | Hours from this UV index on do not count as beach time. |
+| `best_max_feels` | climate band | Highest feels-like temperature for *Best time outside*. Default: top of the comfortable band (32 °C tropical, 29 °C subtropical, 27 °C temperate). |
+| `best_max_uv` | `3` | Hours from this UV index on do not count as *Best time outside*. |
 | `nowcast` | – | A sensor with a minute-by-minute rain forecast (lists older than 15 minutes are ignored) in its `data` (or `minutely`) attribute: a list of `{time, precipIntensity, precipProbability}` as Pirate Weather delivers it. A minute counts as rain from 0.1 mm/h at 50 % probability. When rain starts within the next hour the rain banner shows when and for how long, or when it stops. A dry observation (`observed_condition`, `rain_rate`, `illuminance`) beats rain the forecast puts on the current minutes. See [Rain in the next hour](#rain-in-the-next-hour). |
 | `alerts` | – | Warning entities for the banner. `auto` adds every CAP alert sensor (an entity with `severity` and `geocodes` or `identifier`). Also accepts event entities (feedreader), Meteoalarm and plain sensors whose state is the warning. |
 | `alert_areas` | – | Only show warnings whose `geocodes` or area description contain one of these codes or names (e.g. `TH-10`, `Bangkok`). Warnings without area information are always shown. |
