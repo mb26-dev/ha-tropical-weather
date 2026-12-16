@@ -8,7 +8,7 @@ Monsoon downpours · heat stress · thunderstorms · cyclones · tides · and wh
 <p align="center">
   <a href="https://github.com/hacs/integration"><img src="https://img.shields.io/badge/HACS-Default-41BDF5.svg" alt="HACS Default"></a>
   <img src="https://img.shields.io/badge/Home%20Assistant-2024.1%2B-03a9f4" alt="Home Assistant 2024.1+">
-  <a href="https://github.com/mb26-dev/ha-tropical-weather/releases"><img src="https://raw.githubusercontent.com/mb26-dev/ha-tropical-weather/main/.github/badge-release.svg?v=1.7.7" alt="Release v1.7.7"></a>
+  <a href="https://github.com/mb26-dev/ha-tropical-weather/releases"><img src="https://raw.githubusercontent.com/mb26-dev/ha-tropical-weather/main/.github/badge-release.svg?v=1.8.0" alt="Release v1.8.0"></a>
   <img src="https://img.shields.io/badge/languages-19-d4af37" alt="19 languages">
   <a href="https://ko-fi.com/mb26dev"><img src="https://img.shields.io/badge/Ko--fi-Buy%20me%20a%20coffee-FF5E5B?logo=ko-fi&logoColor=white" alt="Buy me a coffee on Ko-fi"></a>
 </p>
@@ -82,6 +82,7 @@ Most weather cards are made for four seasons. In the tropics the questions are d
 - **Week strip** (8 days, 6 on phones), **hourly chart** with temperature, rain probability and UV, **8-day list**, **tide curve** and an optional **radar tab** that embeds any radar card you already use.
 - **Animated icons and sky scenes** built in, plus an optional **photorealistic pack**.
 - **19 languages**, picked automatically from your Home Assistant profile.
+- **Visual editor** – every option in the dashboard editor, grouped in sections with entity pickers and help texts.
 
 ## Installation
 
@@ -108,7 +109,30 @@ Most weather cards are made for four seasons. In the tropics the questions are d
 
 ## Configuration
 
-The minimum is a weather entity. Add the card through the dashboard editor (search for *Tropical Weather Card*) or in YAML:
+The minimum is a weather entity. Add the card through the dashboard editor (search for *Tropical Weather Card*) and set it up in the visual editor, or write it in YAML.
+
+### Visual editor
+
+Every option can be set in the dashboard editor, no YAML needed. The options are grouped in collapsible sections: **Basics**, **Own sensors**, **Day planner**, **Sea & thunderstorms**, **Warnings** and **Appearance**. Entity pickers only offer entities that fit (weather entities for the forecast, temperature sensors for temperature and so on); an entity you already use is always kept. Every field has a short help text, labels are translated into all 19 languages (help texts in English and German).
+
+Empty fields are removed from the configuration instead of being saved as empty values, defaults are not written into your YAML, and options the editor does not show (for example `radar_card`, `observed_max_age` or `grid_options`) stay as they are. The radar tab holds a whole card configuration and is set in the code editor.
+
+<table>
+  <tr>
+    <td align="center" valign="top" width="50%">
+      <img src="https://raw.githubusercontent.com/mb26-dev/ha-tropical-weather/main/images/editor-basics.png" alt="Visual editor, Basics section" width="100%"><br>
+      <sub><b>Basics</b> – weather entity, sources, language and climate zone.</sub>
+    </td>
+    <td align="center" valign="top" width="50%">
+      <img src="https://raw.githubusercontent.com/mb26-dev/ha-tropical-weather/main/images/editor-sensors.png" alt="Visual editor, Own sensors section" width="100%"><br>
+      <sub><b>Own sensors</b> – pickers filtered by device class, with help texts.</sub>
+    </td>
+  </tr>
+</table>
+
+### YAML
+
+The minimum:
 
 ```yaml
 type: custom:tropical-weather-card
