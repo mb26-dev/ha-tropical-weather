@@ -4,7 +4,7 @@
  * A weather card built for the tropics: monsoon, heat, cyclones, thunderstorms,
  * tides and what the weather means for your day. MIT License.
  */
-const TWC_VERSION = "1.7.7";
+const TWC_VERSION = "1.8.0";
 
 // ---------- Translations ----------
 // Compact source: every language lists its strings in the order of the *_KEYS arrays below.
@@ -247,6 +247,132 @@ for (const [lang, src] of Object.entries(I18N_SRC)) {
   I18N[lang] = o;
 }
 
+// v1.8 visual editor: labels in the order of I18N_ED_KEYS (missing ones fall back to English), help texts per key
+const I18N_ED_KEYS = ["sec_basic", "sec_sensors", "sec_planner", "sec_sea", "sec_alerts", "sec_look", "weather", "name", "sources", "sun", "language", "climate", "temperature", "humidity", "pressure", "pressure_trend", "elevation", "pressure_offset", "solar_radiation", "rain_rate", "illuminance", "illuminance_factor", "illuminance_max", "observed_condition", "wind_gust", "insights", "best_max_feels", "best_max_uv", "breeding", "dengue", "beach", "waves", "beach_max_wave", "beach_max_uv", "nowcast", "sea_temperature", "tide", "lightning_distance", "lightning_counter", "lightning_azimuth", "lightning_alert_km", "cyclone", "cyclone_alert_km", "alerts_auto", "alerts", "alert_areas", "alert_min_severity", "alert_max_age", "show_week", "show_hours", "show_hours_compact", "asset_path", "tropical_mode", "rain_consensus", "glow", "opt_auto", "climate_tropical", "climate_subtropical", "climate_temperate", "sev_minor", "sev_moderate", "sev_severe", "sev_extreme", "radar_note"];
+const I18N_ED_SRC = {
+  "en": ["Basics", "Own sensors", "Day planner", "Sea & thunderstorms", "Warnings", "Appearance", "Weather entity", "Name", "Weather sources", "Sun entity", "Language", "Climate zone", "Temperature sensor", "Humidity sensor", "Pressure sensor", "Pressure trend sensor", "Elevation", "Pressure offset", "Solar radiation sensor", "Rain gauge (rate or total)", "Illuminance sensor", "Lux per W/m²", "Illuminance sensor maximum", "Observed sky condition", "Wind gust sensor", "Day insights", "Best time outside: max. feels-like", "Best time outside: max. UV", "Mosquito breeding outlook", "Dengue level", "Beach time", "Wave height sensor", "Beach: max. wave height", "Beach: max. UV", "Rain nowcast sensor", "Sea temperature sensor", "Tide sensor", "Lightning distance", "Lightning counter", "Lightning direction", "Thunderstorm alert distance", "Tropical cyclone sensor", "Cyclone alert distance", "Find alert sensors automatically", "Alert entities", "Alert areas", "Minimum severity", "Max. alert age", "Show week strip", "Hours in the hourly tab", "Hours in the compact row", "Icon pack path", "Tropical icons", "Rain outlook from all sources", "Gold glow", "Automatic", "Tropical", "Subtropical", "Temperate", "Minor", "Moderate", "Severe", "Extreme", "The radar tab (radar_card) holds a whole card configuration and is set in the code editor (YAML)."],
+  "de": ["Basis", "Eigene Sensoren", "Tagesplaner", "Meer & Gewitter", "Warnungen", "Aussehen", "Wetter-Entität", "Name", "Wetterquellen", "Sonnen-Entität", "Sprache", "Klimazone", "Temperatursensor", "Feuchtesensor", "Luftdrucksensor", "Drucktendenz-Sensor", "Höhe", "Druck-Korrektur", "Strahlungssensor", "Regenmesser (Rate oder Summe)", "Helligkeitssensor", "Lux pro W/m²", "Maximum des Helligkeitssensors", "Beobachteter Himmel", "Böen-Sensor", "Tageshinweise", "Beste Zeit draußen: max. gefühlt", "Beste Zeit draußen: max. UV", "Mücken-Brutlage", "Dengue-Stufe", "Strandzeit", "Wellenhöhen-Sensor", "Strand: max. Wellenhöhe", "Strand: max. UV", "Regen-Kurzfrist-Sensor", "Wassertemperatur-Sensor", "Gezeiten-Sensor", "Blitz-Entfernung", "Blitz-Zähler", "Blitz-Richtung", "Gewitter-Warnabstand", "Tropensturm-Sensor", "Zyklon-Warnabstand", "Warn-Sensoren automatisch finden", "Warn-Entitäten", "Warngebiete", "Mindest-Schweregrad", "Max. Alter einer Warnung", "Wochenleiste zeigen", "Stunden im Stunden-Reiter", "Stunden in der Kompaktzeile", "Pfad zum Icon-Paket", "Tropische Icons", "Regenaussicht aus allen Quellen", "Goldener Schein", "Automatisch", "Tropisch", "Subtropisch", "Gemäßigt", "Gering", "Mäßig", "Schwer", "Extrem", "Der Radar-Reiter (radar_card) enthält eine ganze Kartenkonfiguration und wird im Code-Editor (YAML) eingestellt."],
+  "th": ["พื้นฐาน", "เซ็นเซอร์ของคุณ", "วางแผนวัน", "ทะเลและพายุฝนฟ้าคะนอง", "คำเตือน", "รูปลักษณ์", "เอนทิตีสภาพอากาศ", "ชื่อ", "แหล่งข้อมูลสภาพอากาศ", "เอนทิตีดวงอาทิตย์", "ภาษา", "เขตภูมิอากาศ", "เซ็นเซอร์อุณหภูมิ", "เซ็นเซอร์ความชื้น", "เซ็นเซอร์ความกดอากาศ", "เซ็นเซอร์แนวโน้มความกดอากาศ", "ความสูง", "ค่าชดเชยความกดอากาศ", "เซ็นเซอร์รังสีดวงอาทิตย์", "มาตรวัดฝน (อัตราหรือยอดรวม)", "เซ็นเซอร์ความสว่าง", "ลักซ์ต่อ W/m²", "ค่าสูงสุดของเซ็นเซอร์ความสว่าง", "สภาพท้องฟ้าที่สังเกต", "เซ็นเซอร์ลมกระโชก", "คำแนะนำประจำวัน", "เวลาออกนอกบ้าน: อุณหภูมิที่รู้สึกสูงสุด", "เวลาออกนอกบ้าน: UV สูงสุด", "แนวโน้มการเพาะพันธุ์ยุง", "ระดับไข้เลือดออก", "เวลาเที่ยวทะเล", "เซ็นเซอร์ความสูงคลื่น", "ทะเล: ความสูงคลื่นสูงสุด", "ทะเล: UV สูงสุด", "เซ็นเซอร์พยากรณ์ฝนระยะสั้น", "เซ็นเซอร์อุณหภูมิน้ำทะเล", "เซ็นเซอร์น้ำขึ้นน้ำลง", "ระยะฟ้าผ่า", "ตัวนับฟ้าผ่า", "ทิศทางฟ้าผ่า", "ระยะเตือนพายุฝนฟ้าคะนอง", "เซ็นเซอร์พายุหมุนเขตร้อน", "ระยะเตือนพายุหมุน", "ค้นหาเซ็นเซอร์คำเตือนอัตโนมัติ", "เอนทิตีคำเตือน", "พื้นที่คำเตือน", "ความรุนแรงขั้นต่ำ", "อายุคำเตือนสูงสุด", "แสดงแถบสัปดาห์", "จำนวนชั่วโมงในแท็บรายชั่วโมง", "จำนวนชั่วโมงในแถวย่อ", "พาธชุดไอคอน", "ไอคอนเขตร้อน", "แนวโน้มฝนจากทุกแหล่ง", "แสงสีทอง", "อัตโนมัติ", "เขตร้อน", "กึ่งเขตร้อน", "เขตอบอุ่น", "เล็กน้อย", "ปานกลาง", "รุนแรง", "รุนแรงมาก"],
+  "vi": ["Cơ bản", "Cảm biến riêng", "Lập kế hoạch ngày", "Biển & giông bão", "Cảnh báo", "Giao diện", "Thực thể thời tiết", "Tên", "Nguồn thời tiết", "Thực thể mặt trời", "Ngôn ngữ", "Vùng khí hậu", "Cảm biến nhiệt độ", "Cảm biến độ ẩm", "Cảm biến áp suất", "Cảm biến xu hướng áp suất", "Độ cao", "Bù áp suất", "Cảm biến bức xạ mặt trời", "Máy đo mưa (cường độ hoặc tổng)", "Cảm biến độ rọi", "Lux trên W/m²", "Giá trị tối đa của cảm biến độ rọi", "Bầu trời quan sát", "Cảm biến gió giật", "Gợi ý trong ngày", "Thời gian ra ngoài: cảm nhận tối đa", "Thời gian ra ngoài: UV tối đa", "Dự báo muỗi sinh sản", "Mức sốt xuất huyết", "Giờ đi biển", "Cảm biến độ cao sóng", "Biển: sóng cao tối đa", "Biển: UV tối đa", "Cảm biến mưa ngắn hạn", "Cảm biến nhiệt độ nước biển", "Cảm biến thủy triều", "Khoảng cách sét", "Bộ đếm sét", "Hướng sét", "Khoảng cách cảnh báo giông", "Cảm biến bão nhiệt đới", "Khoảng cách cảnh báo bão", "Tự động tìm cảm biến cảnh báo", "Thực thể cảnh báo", "Khu vực cảnh báo", "Mức nghiêm trọng tối thiểu", "Thời hạn cảnh báo tối đa", "Hiện dải tuần", "Số giờ ở thẻ theo giờ", "Số giờ ở hàng thu gọn", "Đường dẫn bộ biểu tượng", "Biểu tượng nhiệt đới", "Dự báo mưa từ mọi nguồn", "Viền vàng phát sáng", "Tự động", "Nhiệt đới", "Cận nhiệt đới", "Ôn đới", "Nhẹ", "Trung bình", "Nghiêm trọng", "Cực đoan"],
+  "id": ["Dasar", "Sensor sendiri", "Perencana hari", "Laut & badai petir", "Peringatan", "Tampilan", "Entitas cuaca", "Nama", "Sumber cuaca", "Entitas matahari", "Bahasa", "Zona iklim", "Sensor suhu", "Sensor kelembapan", "Sensor tekanan", "Sensor tren tekanan", "Ketinggian", "Koreksi tekanan", "Sensor radiasi matahari", "Penakar hujan (laju atau total)", "Sensor iluminasi", "Lux per W/m²", "Maksimum sensor iluminasi", "Kondisi langit teramati", "Sensor hembusan angin", "Wawasan harian", "Waktu terbaik di luar: maks. terasa", "Waktu terbaik di luar: maks. UV", "Prakiraan perkembangbiakan nyamuk", "Tingkat DBD", "Waktu pantai", "Sensor tinggi gelombang", "Pantai: maks. tinggi gelombang", "Pantai: maks. UV", "Sensor hujan jangka pendek", "Sensor suhu laut", "Sensor pasang surut", "Jarak petir", "Penghitung petir", "Arah petir", "Jarak peringatan badai petir", "Sensor siklon tropis", "Jarak peringatan siklon", "Cari sensor peringatan otomatis", "Entitas peringatan", "Wilayah peringatan", "Tingkat keparahan minimum", "Umur maks. peringatan", "Tampilkan strip minggu", "Jam di tab per jam", "Jam di baris ringkas", "Jalur paket ikon", "Ikon tropis", "Prakiraan hujan dari semua sumber", "Cahaya emas", "Otomatis", "Tropis", "Subtropis", "Sedang", "Ringan", "Sedang", "Parah", "Ekstrem"],
+  "ms": ["Asas", "Sensor sendiri", "Perancang hari", "Laut & ribut petir", "Amaran", "Rupa", "Entiti cuaca", "Nama", "Sumber cuaca", "Entiti matahari", "Bahasa", "Zon iklim", "Sensor suhu", "Sensor kelembapan", "Sensor tekanan", "Sensor arah aliran tekanan", "Ketinggian", "Pembetulan tekanan", "Sensor sinaran suria", "Tolok hujan (kadar atau jumlah)", "Sensor pencahayaan", "Lux per W/m²", "Maksimum sensor pencahayaan", "Keadaan langit dicerap", "Sensor tiupan angin", "Panduan harian", "Masa terbaik di luar: maks. terasa", "Masa terbaik di luar: maks. UV", "Ramalan pembiakan nyamuk", "Tahap denggi", "Masa pantai", "Sensor ketinggian ombak", "Pantai: maks. ketinggian ombak", "Pantai: maks. UV", "Sensor hujan jangka pendek", "Sensor suhu laut", "Sensor pasang surut", "Jarak kilat", "Pembilang kilat", "Arah kilat", "Jarak amaran ribut petir", "Sensor siklon tropika", "Jarak amaran siklon", "Cari sensor amaran secara automatik", "Entiti amaran", "Kawasan amaran", "Tahap keterukan minimum", "Umur maks. amaran", "Tunjuk jalur minggu", "Jam dalam tab setiap jam", "Jam dalam baris padat", "Laluan pek ikon", "Ikon tropika", "Ramalan hujan daripada semua sumber", "Cahaya emas", "Automatik", "Tropika", "Subtropika", "Sederhana", "Kecil", "Sederhana", "Teruk", "Ekstrem"],
+  "fil": ["Batayan", "Sariling sensor", "Tagaplano ng araw", "Dagat at bagyong may kidlat", "Mga babala", "Itsura", "Weather entity", "Pangalan", "Mga pinagmulan ng panahon", "Sun entity", "Wika", "Klimang sona", "Sensor ng temperatura", "Sensor ng halumigmig", "Sensor ng presyon", "Sensor ng takbo ng presyon", "Taas", "Pagwawasto ng presyon", "Sensor ng radyasyon ng araw", "Panukat ng ulan (bilis o kabuuan)", "Sensor ng liwanag", "Lux bawat W/m²", "Pinakamataas ng sensor ng liwanag", "Napansing kalagayan ng langit", "Sensor ng bugso ng hangin", "Mga payo sa araw", "Pinakamagandang oras sa labas: max. pakiramdam", "Pinakamagandang oras sa labas: max. UV", "Pananaw sa pagpaparami ng lamok", "Antas ng dengue", "Oras sa dalampasigan", "Sensor ng taas ng alon", "Dalampasigan: max. taas ng alon", "Dalampasigan: max. UV", "Sensor ng ulan sa maikling panahon", "Sensor ng temperatura ng dagat", "Sensor ng pagtaas at pagkati", "Layo ng kidlat", "Bilang ng kidlat", "Direksyon ng kidlat", "Layo ng babala sa bagyong may kidlat", "Sensor ng bagyo", "Layo ng babala sa bagyo", "Awtomatikong hanapin ang mga sensor ng babala", "Mga entity ng babala", "Mga lugar ng babala", "Pinakamababang kalubhaan", "Max. tagal ng babala", "Ipakita ang linggo", "Oras sa tab na oras-oras", "Oras sa maikling hanay", "Path ng icon pack", "Tropikal na icon", "Tantiya ng ulan mula sa lahat ng pinagmulan", "Gintong liwanag", "Awtomatiko", "Tropikal", "Subtropikal", "Katamtaman", "Maliit", "Katamtaman", "Malubha", "Matindi"],
+  "km": ["មូលដ្ឋាន", "ឧបករណ៍ចាប់សញ្ញាផ្ទាល់ខ្លួន", "ផែនការថ្ងៃ", "សមុទ្រ និងព្យុះផ្គររន្ទះ", "ការព្រមាន", "រូបរាង", "អង្គភាពអាកាសធាតុ", "ឈ្មោះ", "ប្រភពអាកាសធាតុ", "អង្គភាពព្រះអាទិត្យ", "ភាសា", "តំបន់អាកាសធាតុ", "ឧបករណ៍ចាប់សីតុណ្ហភាព", "ឧបករណ៍ចាប់សំណើម", "ឧបករណ៍ចាប់សម្ពាធ", "ឧបករណ៍ចាប់និន្នាការសម្ពាធ", "កម្ពស់", "ការកែតម្រូវសម្ពាធ", "ឧបករណ៍ចាប់វិទ្យុសកម្មព្រះអាទិត្យ", "រង្វាស់ទឹកភ្លៀង (អត្រា ឬសរុប)", "ឧបករណ៍ចាប់ពន្លឺ", "Lux ក្នុង W/m²", "អតិបរមានៃឧបករណ៍ចាប់ពន្លឺ", "ស្ថានភាពមេឃដែលបានសង្កេត", "ឧបករណ៍ចាប់ខ្យល់បក់ខ្លាំង", "ការណែនាំប្រចាំថ្ងៃ", "ពេលល្អនៅខាងក្រៅ: អារម្មណ៍អតិបរមា", "ពេលល្អនៅខាងក្រៅ: UV អតិបរមា", "ការពង្រីកពូជមូស", "កម្រិតគ្រុនឈាម", "ពេលទៅឆ្នេរ", "ឧបករណ៍ចាប់កម្ពស់រលក", "ឆ្នេរ: កម្ពស់រលកអតិបរមា", "ឆ្នេរ: UV អតិបរមា", "ឧបករណ៍ចាប់ភ្លៀងរយៈពេលខ្លី", "ឧបករណ៍ចាប់សីតុណ្ហភាពទឹកសមុទ្រ", "ឧបករណ៍ចាប់ជំនោរ", "ចម្ងាយផ្លេកបន្ទោរ", "ការរាប់ផ្លេកបន្ទោរ", "ទិសផ្លេកបន្ទោរ", "ចម្ងាយព្រមានព្យុះផ្គររន្ទះ", "ឧបករណ៍ចាប់ព្យុះត្រូពិច", "ចម្ងាយព្រមានព្យុះ", "ស្វែងរកឧបករណ៍ព្រមានដោយស្វ័យប្រវត្តិ", "អង្គភាពព្រមាន", "តំបន់ព្រមាន", "កម្រិតធ្ងន់ធ្ងរអប្បបរមា", "អាយុការព្រមានអតិបរមា", "បង្ហាញរបារសប្តាហ៍", "ម៉ោងក្នុងផ្ទាំងរាល់ម៉ោង", "ម៉ោងក្នុងជួរសង្ខេប", "ផ្លូវកញ្ចប់រូបតំណាង", "រូបតំណាងត្រូពិច", "ការព្យាករភ្លៀងពីប្រភពទាំងអស់", "ពន្លឺមាស", "ស្វ័យប្រវត្តិ", "ត្រូពិច", "ពាក់កណ្តាលត្រូពិច", "សីតុណ្ហភាពមធ្យម", "តិចតួច", "មធ្យម", "ធ្ងន់ធ្ងរ", "ខ្លាំងបំផុត"],
+  "lo": ["ພື້ນຖານ", "ເຊັນເຊີຂອງທ່ານ", "ວາງແຜນມື້", "ທະເລ ແລະ ພາຍຸຟ້າຮ້ອງ", "ຄຳເຕືອນ", "ຮູບລັກ", "ເອັນທິຕີສະພາບອາກາດ", "ຊື່", "ແຫຼ່ງສະພາບອາກາດ", "ເອັນທິຕີຕາເວັນ", "ພາສາ", "ເຂດພູມອາກາດ", "ເຊັນເຊີອຸນຫະພູມ", "ເຊັນເຊີຄວາມຊຸ່ມ", "ເຊັນເຊີຄວາມກົດດັນ", "ເຊັນເຊີແນວໂນ້ມຄວາມກົດດັນ", "ຄວາມສູງ", "ການແກ້ໄຂຄວາມກົດດັນ", "ເຊັນເຊີລັງສີຕາເວັນ", "ເຄື່ອງວັດແທກຝົນ (ອັດຕາ ຫຼື ລວມ)", "ເຊັນເຊີຄວາມສະຫວ່າງ", "Lux ຕໍ່ W/m²", "ຄ່າສູງສຸດຂອງເຊັນເຊີຄວາມສະຫວ່າງ", "ສະພາບທ້ອງຟ້າທີ່ສັງເກດ", "ເຊັນເຊີລົມກະໂຊກ", "ຄຳແນະນຳປະຈຳວັນ", "ເວລາອອກນອກ: ຄວາມຮູ້ສຶກສູງສຸດ", "ເວລາອອກນອກ: UV ສູງສຸດ", "ແນວໂນ້ມການແຜ່ພັນຍຸງ", "ລະດັບໄຂ້ເລືອດອອກ", "ເວລາໄປທະເລ", "ເຊັນເຊີຄວາມສູງຄື້ນ", "ທະເລ: ຄື້ນສູງສຸດ", "ທະເລ: UV ສູງສຸດ", "ເຊັນເຊີຝົນໄລຍະສັ້ນ", "ເຊັນເຊີອຸນຫະພູມນ້ຳທະເລ", "ເຊັນເຊີນ້ຳຂຶ້ນນ້ຳລົງ", "ໄລຍະຟ້າຜ່າ", "ຕົວນັບຟ້າຜ່າ", "ທິດທາງຟ້າຜ່າ", "ໄລຍະເຕືອນພາຍຸຟ້າຮ້ອງ", "ເຊັນເຊີພາຍຸໝູນເຂດຮ້ອນ", "ໄລຍະເຕືອນພາຍຸໝູນ", "ຄົ້ນຫາເຊັນເຊີຄຳເຕືອນອັດຕະໂນມັດ", "ເອັນທິຕີຄຳເຕືອນ", "ພື້ນທີ່ຄຳເຕືອນ", "ຄວາມຮຸນແຮງຂັ້ນຕ່ຳ", "ອາຍຸຄຳເຕືອນສູງສຸດ", "ສະແດງແຖບອາທິດ", "ຊົ່ວໂມງໃນແຖບລາຍຊົ່ວໂມງ", "ຊົ່ວໂມງໃນແຖວຫຍໍ້", "ເສັ້ນທາງຊຸດໄອຄອນ", "ໄອຄອນເຂດຮ້ອນ", "ແນວໂນ້ມຝົນຈາກທຸກແຫຼ່ງ", "ແສງສີຄຳ", "ອັດຕະໂນມັດ", "ເຂດຮ້ອນ", "ເຄິ່ງເຂດຮ້ອນ", "ເຂດອົບອຸ່ນ", "ເລັກນ້ອຍ", "ປານກາງ", "ຮຸນແຮງ", "ຮຸນແຮງຫຼາຍ"],
+  "my": ["အခြေခံ", "ကိုယ်ပိုင် အာရုံခံကိရိယာများ", "နေ့စဉ်အစီအစဉ်", "ပင်လယ်နှင့် မိုးကြိုးမုန်တိုင်း", "သတိပေးချက်များ", "အသွင်အပြင်", "ရာသီဥတု entity", "အမည်", "ရာသီဥတု ရင်းမြစ်များ", "နေ entity", "ဘာသာစကား", "ရာသီဥတုဇုန်", "အပူချိန် အာရုံခံ", "စိုထိုင်းဆ အာရုံခံ", "လေဖိအား အာရုံခံ", "လေဖိအား လမ်းကြောင်း အာရုံခံ", "အမြင့်", "လေဖိအား ပြင်ဆင်ချက်", "နေရောင်ခြည် အာရုံခံ", "မိုးရေချိန် (နှုန်း သို့မဟုတ် စုစုပေါင်း)", "အလင်းအာရုံခံ", "W/m² လျှင် Lux", "အလင်းအာရုံခံ အမြင့်ဆုံး", "ကြည့်ရှုထားသော ကောင်းကင်အခြေအနေ", "လေပြင်း အာရုံခံ", "နေ့စဉ် အကြံပြုချက်", "အပြင်ထွက်ရန် အချိန်: ခံစားရ အမြင့်ဆုံး", "အပြင်ထွက်ရန် အချိန်: UV အမြင့်ဆုံး", "ခြင်ပေါက်ပွားမှု ခန့်မှန်းချက်", "သွေးလွန်တုပ်ကွေး အဆင့်", "ကမ်းခြေအချိန်", "လှိုင်းအမြင့် အာရုံခံ", "ကမ်းခြေ: လှိုင်းအမြင့်ဆုံး", "ကမ်းခြေ: UV အမြင့်ဆုံး", "မိုးတိုတောင်း ခန့်မှန်း အာရုံခံ", "ပင်လယ်ရေ အပူချိန် အာရုံခံ", "ဒီရေ အာရုံခံ", "လျှပ်စီး အကွာအဝေး", "လျှပ်စီး ရေတွက်", "လျှပ်စီး ဦးတည်ရာ", "မိုးကြိုး သတိပေး အကွာအဝေး", "အပူပိုင်း ဆိုင်ကလုန်း အာရုံခံ", "ဆိုင်ကလုန်း သတိပေး အကွာအဝေး", "သတိပေး အာရုံခံများ အလိုအလျောက် ရှာရန်", "သတိပေး entity များ", "သတိပေး ဒေသများ", "အနိမ့်ဆုံး ပြင်းထန်မှု", "သတိပေးချက် အများဆုံး သက်တမ်း", "အပတ်တန်း ပြရန်", "နာရီအလိုက် တဘ်ရှိ နာရီ", "ကျစ်လျစ်တန်းရှိ နာရီ", "အိုင်ကွန် ပက်ကေ့ လမ်းကြောင်း", "အပူပိုင်း အိုင်ကွန်များ", "ရင်းမြစ်အားလုံးမှ မိုးခန့်မှန်းချက်", "ရွှေရောင် အလင်း", "အလိုအလျောက်", "အပူပိုင်း", "အပူပိုင်းနီး", "သမပိုင်း", "အသေးအဖွဲ", "အလယ်အလတ်", "ပြင်းထန်", "အလွန်ပြင်းထန်"],
+  "zh-Hans": ["基本", "自有传感器", "日程助手", "海洋与雷暴", "预警", "外观", "天气实体", "名称", "天气来源", "太阳实体", "语言", "气候带", "温度传感器", "湿度传感器", "气压传感器", "气压趋势传感器", "海拔", "气压修正", "太阳辐射传感器", "雨量计（速率或总量）", "照度传感器", "每 W/m² 的勒克斯", "照度传感器最大值", "观测天空状况", "阵风传感器", "每日提示", "最佳户外时间：最高体感", "最佳户外时间：最高紫外线", "蚊虫滋生展望", "登革热等级", "海滩时间", "浪高传感器", "海滩：最大浪高", "海滩：最高紫外线", "短时降雨传感器", "海水温度传感器", "潮汐传感器", "闪电距离", "闪电计数", "闪电方向", "雷暴预警距离", "热带气旋传感器", "气旋预警距离", "自动查找预警传感器", "预警实体", "预警区域", "最低严重程度", "预警最长时效", "显示一周条", "逐时标签页的小时数", "紧凑行的小时数", "图标包路径", "热带图标", "汇总所有来源的降雨展望", "金色光晕", "自动", "热带", "亚热带", "温带", "轻微", "中等", "严重", "极端"],
+  "zh-Hant": ["基本", "自有感測器", "日程助手", "海洋與雷暴", "警報", "外觀", "天氣實體", "名稱", "天氣來源", "太陽實體", "語言", "氣候帶", "溫度感測器", "濕度感測器", "氣壓感測器", "氣壓趨勢感測器", "海拔", "氣壓修正", "太陽輻射感測器", "雨量計（速率或總量）", "照度感測器", "每 W/m² 的勒克斯", "照度感測器最大值", "觀測天空狀況", "陣風感測器", "每日提示", "最佳戶外時間：最高體感", "最佳戶外時間：最高紫外線", "蚊蟲孳生展望", "登革熱等級", "海灘時間", "浪高感測器", "海灘：最大浪高", "海灘：最高紫外線", "短時降雨感測器", "海水溫度感測器", "潮汐感測器", "閃電距離", "閃電計數", "閃電方向", "雷暴警報距離", "熱帶氣旋感測器", "氣旋警報距離", "自動尋找警報感測器", "警報實體", "警報區域", "最低嚴重程度", "警報最長時效", "顯示一週條", "逐時分頁的小時數", "精簡列的小時數", "圖示包路徑", "熱帶圖示", "彙整所有來源的降雨展望", "金色光暈", "自動", "熱帶", "副熱帶", "溫帶", "輕微", "中等", "嚴重", "極端"],
+  "ja": ["基本", "自分のセンサー", "1日のプランナー", "海と雷雨", "警報", "外観", "天気エンティティ", "名前", "天気ソース", "太陽エンティティ", "言語", "気候帯", "温度センサー", "湿度センサー", "気圧センサー", "気圧傾向センサー", "標高", "気圧補正", "日射センサー", "雨量計（強度または積算）", "照度センサー", "W/m² あたりのルクス", "照度センサーの最大値", "観測した空の状態", "突風センサー", "今日のヒント", "外出に最適な時間：最高体感温度", "外出に最適な時間：最高UV", "蚊の発生予測", "デング熱レベル", "ビーチ時間", "波高センサー", "ビーチ：最大波高", "ビーチ：最高UV", "短時間降雨センサー", "海水温センサー", "潮汐センサー", "落雷距離", "落雷カウンター", "落雷方向", "雷雨警告距離", "熱帯低気圧センサー", "サイクロン警告距離", "警報センサーを自動検出", "警報エンティティ", "警報地域", "最低重大度", "警報の最大経過時間", "週間バーを表示", "時間別タブの時間数", "コンパクト行の時間数", "アイコンパックのパス", "熱帯アイコン", "全ソースの降雨予測", "金色のグロー", "自動", "熱帯", "亜熱帯", "温帯", "軽微", "中程度", "重大", "極度"],
+  "ko": ["기본", "내 센서", "하루 계획", "바다와 뇌우", "경보", "모양", "날씨 엔티티", "이름", "날씨 소스", "태양 엔티티", "언어", "기후대", "온도 센서", "습도 센서", "기압 센서", "기압 추세 센서", "고도", "기압 보정", "일사량 센서", "강우계 (강도 또는 합계)", "조도 센서", "W/m²당 럭스", "조도 센서 최대값", "관측된 하늘 상태", "돌풍 센서", "오늘의 팁", "외출하기 좋은 시간: 최고 체감", "외출하기 좋은 시간: 최고 UV", "모기 번식 전망", "뎅기열 단계", "해변 시간", "파고 센서", "해변: 최대 파고", "해변: 최고 UV", "단기 강수 센서", "해수 온도 센서", "조석 센서", "낙뢰 거리", "낙뢰 횟수", "낙뢰 방향", "뇌우 경고 거리", "열대성 저기압 센서", "사이클론 경고 거리", "경보 센서 자동 찾기", "경보 엔티티", "경보 지역", "최소 심각도", "경보 최대 유효 시간", "주간 막대 표시", "시간별 탭의 시간 수", "간단 행의 시간 수", "아이콘 팩 경로", "열대 아이콘", "모든 소스의 강수 전망", "금색 광채", "자동", "열대", "아열대", "온대", "경미", "보통", "심각", "극심"],
+  "hi": ["मूल", "अपने सेंसर", "दिन योजनाकार", "समुद्र और आंधी-तूफ़ान", "चेतावनियाँ", "रूप", "मौसम एंटिटी", "नाम", "मौसम स्रोत", "सूर्य एंटिटी", "भाषा", "जलवायु क्षेत्र", "तापमान सेंसर", "आर्द्रता सेंसर", "दाब सेंसर", "दाब प्रवृत्ति सेंसर", "ऊँचाई", "दाब सुधार", "सौर विकिरण सेंसर", "वर्षा मापी (दर या कुल)", "प्रकाश सेंसर", "प्रति W/m² लक्स", "प्रकाश सेंसर अधिकतम", "देखी गई आकाश स्थिति", "हवा के झोंके का सेंसर", "दिन के सुझाव", "बाहर का सबसे अच्छा समय: अधिकतम महसूस", "बाहर का सबसे अच्छा समय: अधिकतम UV", "मच्छर प्रजनन पूर्वानुमान", "डेंगू स्तर", "समुद्र तट समय", "लहर ऊँचाई सेंसर", "समुद्र तट: अधिकतम लहर", "समुद्र तट: अधिकतम UV", "अल्पकालिक वर्षा सेंसर", "समुद्र तापमान सेंसर", "ज्वार सेंसर", "बिजली की दूरी", "बिजली गणक", "बिजली की दिशा", "आंधी चेतावनी दूरी", "उष्णकटिबंधीय चक्रवात सेंसर", "चक्रवात चेतावनी दूरी", "चेतावनी सेंसर अपने आप खोजें", "चेतावनी एंटिटी", "चेतावनी क्षेत्र", "न्यूनतम गंभीरता", "चेतावनी की अधिकतम आयु", "सप्ताह पट्टी दिखाएँ", "घंटेवार टैब में घंटे", "संक्षिप्त पंक्ति में घंटे", "आइकन पैक पथ", "उष्णकटिबंधीय आइकन", "सभी स्रोतों से वर्षा पूर्वानुमान", "सुनहरी चमक", "स्वचालित", "उष्णकटिबंधीय", "उपोष्णकटिबंधीय", "समशीतोष्ण", "मामूली", "मध्यम", "गंभीर", "अत्यधिक"],
+  "bn": ["মৌলিক", "নিজের সেন্সর", "দিনের পরিকল্পনা", "সমুদ্র ও বজ্রঝড়", "সতর্কতা", "চেহারা", "আবহাওয়া এনটিটি", "নাম", "আবহাওয়ার উৎস", "সূর্য এনটিটি", "ভাষা", "জলবায়ু অঞ্চল", "তাপমাত্রা সেন্সর", "আর্দ্রতা সেন্সর", "চাপ সেন্সর", "চাপ প্রবণতা সেন্সর", "উচ্চতা", "চাপ সংশোধন", "সৌর বিকিরণ সেন্সর", "বৃষ্টিমাপক (হার বা মোট)", "আলো সেন্সর", "প্রতি W/m² লাক্স", "আলো সেন্সরের সর্বোচ্চ", "পর্যবেক্ষিত আকাশের অবস্থা", "দমকা হাওয়া সেন্সর", "দিনের পরামর্শ", "বাইরে সেরা সময়: সর্বোচ্চ অনুভূত", "বাইরে সেরা সময়: সর্বোচ্চ UV", "মশা প্রজনন পূর্বাভাস", "ডেঙ্গু স্তর", "সৈকত সময়", "ঢেউয়ের উচ্চতা সেন্সর", "সৈকত: সর্বোচ্চ ঢেউ", "সৈকত: সর্বোচ্চ UV", "স্বল্পমেয়াদি বৃষ্টি সেন্সর", "সমুদ্রের তাপমাত্রা সেন্সর", "জোয়ার-ভাটা সেন্সর", "বজ্রপাতের দূরত্ব", "বজ্রপাত গণক", "বজ্রপাতের দিক", "বজ্রঝড় সতর্কতা দূরত্ব", "ঘূর্ণিঝড় সেন্সর", "ঘূর্ণিঝড় সতর্কতা দূরত্ব", "সতর্কতা সেন্সর স্বয়ংক্রিয়ভাবে খুঁজুন", "সতর্কতা এনটিটি", "সতর্কতা এলাকা", "সর্বনিম্ন তীব্রতা", "সতর্কতার সর্বোচ্চ বয়স", "সপ্তাহ বার দেখান", "ঘণ্টাভিত্তিক ট্যাবে ঘণ্টা", "সংক্ষিপ্ত সারিতে ঘণ্টা", "আইকন প্যাকের পথ", "গ্রীষ্মমণ্ডলীয় আইকন", "সব উৎস থেকে বৃষ্টির পূর্বাভাস", "সোনালি আভা", "স্বয়ংক্রিয়", "গ্রীষ্মমণ্ডলীয়", "উপক্রান্তীয়", "নাতিশীতোষ্ণ", "সামান্য", "মাঝারি", "গুরুতর", "চরম"],
+  "ne": ["आधारभूत", "आफ्नै सेन्सर", "दिनको योजना", "समुद्र र चट्याङ", "चेतावनीहरू", "रूप", "मौसम एन्टिटी", "नाम", "मौसम स्रोतहरू", "सूर्य एन्टिटी", "भाषा", "जलवायु क्षेत्र", "तापक्रम सेन्सर", "आर्द्रता सेन्सर", "चाप सेन्सर", "चाप प्रवृत्ति सेन्सर", "उचाइ", "चाप सुधार", "सौर विकिरण सेन्सर", "वर्षा मापक (दर वा जम्मा)", "प्रकाश सेन्सर", "प्रति W/m² लक्स", "प्रकाश सेन्सरको अधिकतम", "देखिएको आकाश अवस्था", "हावाको झोक्का सेन्सर", "दिनका सुझाव", "बाहिरको उत्तम समय: अधिकतम अनुभूत", "बाहिरको उत्तम समय: अधिकतम UV", "लामखुट्टे प्रजनन पूर्वानुमान", "डेंगु स्तर", "समुद्र तट समय", "छाल उचाइ सेन्सर", "समुद्र तट: अधिकतम छाल", "समुद्र तट: अधिकतम UV", "छोटो अवधि वर्षा सेन्सर", "समुद्री तापक्रम सेन्सर", "ज्वारभाटा सेन्सर", "चट्याङको दूरी", "चट्याङ गणक", "चट्याङको दिशा", "चट्याङ चेतावनी दूरी", "उष्ण चक्रवात सेन्सर", "चक्रवात चेतावनी दूरी", "चेतावनी सेन्सर स्वतः खोज्नुहोस्", "चेतावनी एन्टिटी", "चेतावनी क्षेत्रहरू", "न्यूनतम गम्भीरता", "चेतावनीको अधिकतम उमेर", "हप्ता पट्टी देखाउनुहोस्", "घण्टागत ट्याबमा घण्टा", "संक्षिप्त पङ्क्तिमा घण्टा", "आइकन प्याक मार्ग", "उष्ण आइकनहरू", "सबै स्रोतबाट वर्षा पूर्वानुमान", "सुनौलो चमक", "स्वचालित", "उष्ण", "उपोष्ण", "समशीतोष्ण", "सामान्य", "मध्यम", "गम्भीर", "अत्यधिक"],
+  "si": ["මූලික", "ඔබේම සංවේදක", "දින සැලසුම", "මුහුද සහ ගිගුරුම් කුණාටු", "අනතුරු ඇඟවීම්", "පෙනුම", "කාලගුණ ඒකකය", "නම", "කාලගුණ මූලාශ්‍ර", "සූර්ය ඒකකය", "භාෂාව", "දේශගුණ කලාපය", "උෂ්ණත්ව සංවේදකය", "ආර්ද්‍රතා සංවේදකය", "පීඩන සංවේදකය", "පීඩන ප්‍රවණතා සංවේදකය", "උන්නතාංශය", "පීඩන නිවැරදි කිරීම", "සූර්ය විකිරණ සංවේදකය", "වැසි මානය (අනුපාතය හෝ එකතුව)", "ආලෝක සංවේදකය", "W/m² එකකට ලක්ස්", "ආලෝක සංවේදකයේ උපරිමය", "නිරීක්ෂිත අහස් තත්ත්වය", "සුළං වේග සංවේදකය", "දින උපදෙස්", "පිටත හොඳම කාලය: උපරිම දැනෙන උෂ්ණත්වය", "පිටත හොඳම කාලය: උපරිම UV", "මදුරු බෝවීමේ පෙරදැක්ම", "ඩෙංගු මට්ටම", "වෙරළ කාලය", "රළ උස සංවේදකය", "වෙරළ: උපරිම රළ උස", "වෙරළ: උපරිම UV", "කෙටිකාලීන වැසි සංවේදකය", "මුහුදු උෂ්ණත්ව සංවේදකය", "වඩදිය සංවේදකය", "අකුණු දුර", "අකුණු ගණකය", "අකුණු දිශාව", "ගිගුරුම් අනතුරු දුර", "නිවර්තන සුළි කුණාටු සංවේදකය", "සුළි කුණාටු අනතුරු දුර", "අනතුරු සංවේදක ස්වයංක්‍රීයව සොයන්න", "අනතුරු ඒකක", "අනතුරු ප්‍රදේශ", "අවම බරපතලකම", "අනතුරු ඇඟවීමේ උපරිම වයස", "සතිය තීරුව පෙන්වන්න", "පැය ටැබයේ පැය", "සංක්ෂිප්ත පේළියේ පැය", "අයිකන පැකේජ මාර්ගය", "නිවර්තන අයිකන", "සියලු මූලාශ්‍රවලින් වැසි පෙරදැක්ම", "රන්වන් දීප්තිය", "ස්වයංක්‍රීය", "නිවර්තන", "උප නිවර්තන", "සෞම්‍ය", "සුළු", "මධ්‍යම", "බරපතල", "අතිශය"],
+  "ta": ["அடிப்படை", "சொந்த சென்சார்கள்", "நாள் திட்டம்", "கடல் & இடியுடன் கூடிய புயல்", "எச்சரிக்கைகள்", "தோற்றம்", "வானிலை என்டிட்டி", "பெயர்", "வானிலை மூலங்கள்", "சூரிய என்டிட்டி", "மொழி", "காலநிலை மண்டலம்", "வெப்பநிலை சென்சார்", "ஈரப்பதம் சென்சார்", "அழுத்தம் சென்சார்", "அழுத்தப் போக்கு சென்சார்", "உயரம்", "அழுத்தத் திருத்தம்", "சூரியக் கதிர்வீச்சு சென்சார்", "மழைமானி (வீதம் அல்லது மொத்தம்)", "ஒளி சென்சார்", "W/m² க்கு லக்ஸ்", "ஒளி சென்சார் அதிகபட்சம்", "கவனிக்கப்பட்ட வான நிலை", "காற்று வீச்சு சென்சார்", "நாள் குறிப்புகள்", "வெளியே சிறந்த நேரம்: அதிகபட்ச உணர்வு", "வெளியே சிறந்த நேரம்: அதிகபட்ச UV", "கொசு இனப்பெருக்க முன்னோட்டம்", "டெங்கு நிலை", "கடற்கரை நேரம்", "அலை உயரம் சென்சார்", "கடற்கரை: அதிகபட்ச அலை", "கடற்கரை: அதிகபட்ச UV", "குறுகிய கால மழை சென்சார்", "கடல் வெப்பநிலை சென்சார்", "அலை ஏற்ற இறக்க சென்சார்", "மின்னல் தூரம்", "மின்னல் எண்ணி", "மின்னல் திசை", "இடி எச்சரிக்கை தூரம்", "வெப்பமண்டல சூறாவளி சென்சார்", "சூறாவளி எச்சரிக்கை தூரம்", "எச்சரிக்கை சென்சார்களைத் தானாகக் கண்டறி", "எச்சரிக்கை என்டிட்டிகள்", "எச்சரிக்கை பகுதிகள்", "குறைந்தபட்ச தீவிரம்", "எச்சரிக்கையின் அதிகபட்ச வயது", "வாரப் பட்டையைக் காட்டு", "மணிநேர தாவலில் மணிநேரம்", "சுருக்க வரிசையில் மணிநேரம்", "ஐகான் தொகுப்பு பாதை", "வெப்பமண்டல ஐகான்கள்", "அனைத்து மூலங்களிலிருந்தும் மழை முன்னோட்டம்", "தங்க ஒளி", "தானியங்கு", "வெப்பமண்டலம்", "துணை வெப்பமண்டலம்", "மிதவெப்பம்", "சிறிய", "மிதமான", "கடுமையான", "மிக அதிக"],
+};
+const I18N_ED = {};
+for (const lang in I18N_ED_SRC) { const o = (I18N_ED[lang] = {}); I18N_ED_KEYS.forEach((k, i) => { if (I18N_ED_SRC[lang][i] !== undefined) o[k] = I18N_ED_SRC[lang][i]; }); }
+const I18N_ED_HELP = {
+  en: {
+    "weather": "Main forecast: its hourly and daily forecast drive the card.",
+    "name": "Title in the header. Empty: the location name from Home Assistant.",
+    "sources": "Further weather entities, compared in the Sources tab and in the rain outlook. If the main one is unavailable, the first working source takes over.",
+    "sun": "Used for sunrise and sunset (default sun.sun).",
+    "language": "Automatic follows your Home Assistant language.",
+    "climate": "Sets the heat bands. Automatic picks the zone from the latitude.",
+    "temperature": "Measured outside temperature, used instead of the model value.",
+    "humidity": "Measured outside humidity, used instead of the model value.",
+    "pressure": "Station pressure, converted to sea level with the elevation.",
+    "pressure_trend": "Pressure change in hPa (e.g. over 3 h), shown as a trend arrow.",
+    "elevation": "Height of the pressure sensor above sea level in m. Empty: the Home Assistant elevation.",
+    "pressure_offset": "Added to the converted pressure (hPa), e.g. to match a nearby station.",
+    "solar_radiation": "Global radiation in W/m², used for hot pavement and the sun estimate.",
+    "rain_rate": "Rain rate in mm/h, or a rising total in mm (rate from the last 15 minutes). Measured rain overrides the model.",
+    "illuminance": "Outdoor lux sensor, used by day to measure the sun.",
+    "illuminance_factor": "Lux per W/m² to turn lux into radiation (default 120).",
+    "illuminance_max": "Value at which the sensor saturates; it then counts as full sun.",
+    "observed_condition": "Entity whose state is a weather condition (sunny, rainy, …), e.g. from a sky camera. Used for the current condition.",
+    "wind_gust": "Measured wind gusts.",
+    "insights": "Paws, laundry, mosquitoes, best time outside and more.",
+    "best_max_feels": "Hours above this feels-like temperature (°C) do not count. Empty: comfort limit of the climate zone.",
+    "best_max_uv": "Hours with this UV index or higher do not count (default 3).",
+    "breeding": "Breeding outlook sensor from Mosquito Watch.",
+    "dengue": "Dengue level sensor from Mosquito Watch (any country).",
+    "beach": "Adds a tile with today's best beach window.",
+    "waves": "Wave height in m, for beach time and the tides tab.",
+    "beach_max_wave": "Default 1.0 m.",
+    "beach_max_uv": "Default 8.",
+    "nowcast": "Sensor with minute-by-minute rain data (attribute data or minutely), e.g. Pirate Weather.",
+    "sea_temperature": "Shown in the header.",
+    "tide": "Sensor with a predictions attribute (time, height, type). Adds the Tides tab.",
+    "lightning_distance": "Distance of the latest strike, e.g. from Blitzortung.",
+    "lightning_counter": "Number of strikes.",
+    "lightning_azimuth": "Direction of the strikes in degrees.",
+    "lightning_alert_km": "Strikes within this distance (km) start the thunderstorm warning (default 15).",
+    "cyclone": "Nearest tropical cyclone: state is the name, distance in an attribute.",
+    "cyclone_alert_km": "Within this distance (km) the cyclone counts as near (default 400).",
+    "alerts_auto": "Adds every CAP alert sensor in Home Assistant.",
+    "alerts": "Sensors or event entities with weather warnings.",
+    "alert_areas": "Only warnings for these area codes or names. Empty: all.",
+    "alert_max_age": "Older warnings are hidden (hours, default 24).",
+    "show_hours": "Default 24.",
+    "show_hours_compact": "1 to 6, default 3.",
+    "asset_path": "Folder with your own icons and backgrounds, e.g. /local/tropical-weather/photoreal. Empty: built-in icons.",
+    "tropical_mode": "Monsoon, tropical heat and cyclone icons.",
+    "rain_consensus": "The rain outlook asks every source, not only the main one.",
+    "glow": "Off: the theme's normal card shadow."
+  },
+  de: {
+    "weather": "Hauptvorhersage: ihre Stunden- und Tagesvorhersage treiben die Karte.",
+    "name": "Titel im Kopf. Leer: Standortname aus Home Assistant.",
+    "sources": "Weitere Wetter-Entitäten, verglichen im Reiter Quellen und in der Regenaussicht. Fällt die Haupt-Entität aus, übernimmt die erste funktionierende Quelle.",
+    "sun": "Für Sonnenauf- und -untergang (Standard sun.sun).",
+    "language": "Automatisch folgt der Sprache von Home Assistant.",
+    "climate": "Legt die Hitzestufen fest. Automatisch wählt die Zone nach dem Breitengrad.",
+    "temperature": "Gemessene Außentemperatur, ersetzt den Modellwert.",
+    "humidity": "Gemessene Außenfeuchte, ersetzt den Modellwert.",
+    "pressure": "Stationsdruck, mit der Höhe auf Meereshöhe umgerechnet.",
+    "pressure_trend": "Druckänderung in hPa (z. B. über 3 h), als Trendpfeil angezeigt.",
+    "elevation": "Höhe des Drucksensors über dem Meer in m. Leer: Höhe aus Home Assistant.",
+    "pressure_offset": "Wird zum umgerechneten Druck addiert (hPa), z. B. zum Abgleich mit einer Station.",
+    "solar_radiation": "Globalstrahlung in W/m², für heißen Asphalt und die Sonnenschätzung.",
+    "rain_rate": "Regenrate in mm/h oder eine steigende Summe in mm (Rate aus den letzten 15 Minuten). Gemessener Regen geht vor dem Modell.",
+    "illuminance": "Außen-Luxsensor, misst tagsüber die Sonne.",
+    "illuminance_factor": "Lux pro W/m² zur Umrechnung in Strahlung (Standard 120).",
+    "illuminance_max": "Wert, bei dem der Sensor sättigt; gilt dann als volle Sonne.",
+    "observed_condition": "Entität, deren Zustand eine Wetterbedingung ist (sunny, rainy, …), z. B. von einer Himmelskamera. Gilt für die aktuelle Lage.",
+    "wind_gust": "Gemessene Böen.",
+    "insights": "Pfoten, Wäsche, Mücken, beste Zeit draußen und mehr.",
+    "best_max_feels": "Stunden über dieser gefühlten Temperatur (°C) zählen nicht. Leer: Komfortgrenze der Klimazone.",
+    "best_max_uv": "Stunden mit diesem UV-Index oder höher zählen nicht (Standard 3).",
+    "breeding": "Brutlage-Sensor aus Mosquito Watch.",
+    "dengue": "Dengue-Stufen-Sensor aus Mosquito Watch (jedes Land).",
+    "beach": "Zeigt eine Kachel mit dem besten Strandfenster heute.",
+    "waves": "Wellenhöhe in m, für Strandzeit und den Gezeiten-Reiter.",
+    "beach_max_wave": "Standard 1,0 m.",
+    "beach_max_uv": "Standard 8.",
+    "nowcast": "Sensor mit minütlichen Regendaten (Attribut data oder minutely), z. B. Pirate Weather.",
+    "sea_temperature": "Wird im Kopf angezeigt.",
+    "tide": "Sensor mit Attribut predictions (time, height, type). Fügt den Gezeiten-Reiter hinzu.",
+    "lightning_distance": "Entfernung des letzten Einschlags, z. B. von Blitzortung.",
+    "lightning_counter": "Anzahl der Einschläge.",
+    "lightning_azimuth": "Richtung der Einschläge in Grad.",
+    "lightning_alert_km": "Einschläge innerhalb dieser Entfernung (km) lösen die Gewitterwarnung aus (Standard 15).",
+    "cyclone": "Nächster tropischer Wirbelsturm: Zustand ist der Name, Entfernung als Attribut.",
+    "cyclone_alert_km": "Innerhalb dieser Entfernung (km) gilt der Sturm als nah (Standard 400).",
+    "alerts_auto": "Nimmt alle CAP-Warnsensoren in Home Assistant auf.",
+    "alerts": "Sensoren oder Event-Entitäten mit Wetterwarnungen.",
+    "alert_areas": "Nur Warnungen für diese Gebietscodes oder -namen. Leer: alle.",
+    "alert_max_age": "Ältere Warnungen werden ausgeblendet (Stunden, Standard 24).",
+    "show_hours": "Standard 24.",
+    "show_hours_compact": "1 bis 6, Standard 3.",
+    "asset_path": "Ordner mit eigenen Icons und Hintergründen, z. B. /local/tropical-weather/photoreal. Leer: eingebaute Icons.",
+    "tropical_mode": "Monsun-, Tropenhitze- und Zyklon-Icons.",
+    "rain_consensus": "Die Regenaussicht fragt alle Quellen, nicht nur die Haupt-Entität.",
+    "glow": "Aus: normaler Kartenschatten des Themes."
+  },
+};
+
 // tile icons (88 px WebP, shown at 44 px)
 const TILE_ICONS = {
   paws: "data:image/webp;base64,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",
@@ -448,6 +574,57 @@ function icon(name, size = 28) {
   return `<img class="wxi" src="${iconUrl(name)}" width="${size}" height="${size}" alt="">`;
 }
 
+// option defaults (also shown by the visual editor)
+const TWC_DEFAULTS = {
+  name: null,
+  temperature: null,
+  humidity: null,
+  tide: null,
+  sun: "sun.sun",
+  show_hours: 24,
+  show_hours_compact: 3,
+  tropical_mode: true,
+  climate: "auto",
+  show_week: true,
+  sea_temperature: null,
+  pressure: null,
+  pressure_offset: 0,
+  elevation: null,
+  pressure_trend: null,
+  lightning_distance: null,
+  lightning_counter: null,
+  lightning_azimuth: null,
+  lightning_alert_km: 15,
+  cyclone: null,
+  cyclone_alert_km: 400,
+  radar_card: null,
+  asset_path: null,
+  wind_gust: null,
+  language: "auto",
+  solar_radiation: null,
+  insights: true,
+  alerts: null,
+  alert_areas: null,
+  alert_min_severity: "minor",
+  alert_max_age: 24,
+  rain_consensus: true,
+  observed_condition: null,
+  rain_rate: null,
+  illuminance: null,
+  illuminance_factor: 120,
+  illuminance_max: null,
+  dengue: null,
+  breeding: null,
+  beach: false,
+  waves: null,
+  beach_max_wave: 1.0,
+  beach_max_uv: 8,
+  best_max_feels: null,
+  best_max_uv: 3,
+  glow: true,
+  nowcast: null,
+};
+
 class TropicalWeatherCard extends HTMLElement {
   constructor() {
     super();
@@ -465,64 +642,27 @@ class TropicalWeatherCard extends HTMLElement {
   }
 
   static getStubConfig(hass) {
-    const w = Object.keys((hass && hass.states) || {}).find((e) => e.startsWith("weather."));
-    return { weather: w || "weather.home" };
+    const states = (hass && hass.states) || {};
+    const all = Object.keys(states).filter((e) => e.startsWith("weather.")).sort();
+    const ok = all.filter((e) => !["unavailable", "unknown"].includes(states[e].state));
+    const w = ok.find((e) => e === "weather.forecast_home") || ok[0] || all[0] || "weather.home";
+    const cfg = { weather: w };
+    const more = ok.filter((e) => e !== w).slice(0, 3);
+    if (more.length) cfg.sources = [w, ...more];
+    return cfg;
+  }
+
+  static async getConfigElement() {
+    await twcLoadEditorParts();
+    return document.createElement("tropical-weather-card-editor");
   }
 
   setConfig(config) {
     if (!config.weather) throw new Error("weather: set a weather entity (e.g. weather.home)");
-    this._config = Object.assign({
-      name: null,
-      sources: [config.weather],
-      temperature: null,
-      humidity: null,
-      tide: null,
-      sun: "sun.sun",
-      show_hours: 24,
-      show_hours_compact: 3,
-      tropical_mode: true,
-      climate: "auto",
-      show_week: true,
-      sea_temperature: null,
-      pressure: null,
-      pressure_offset: 0,
-      elevation: null,
-      pressure_trend: null,
-      lightning_distance: null,
-      lightning_counter: null,
-      lightning_azimuth: null,
-      lightning_alert_km: 15,
-      cyclone: null,
-      cyclone_alert_km: 400,
-      radar_card: null,
-      asset_path: null,
-      wind_gust: null,
-      language: "auto",
-      solar_radiation: null,
-      insights: true,
-      alerts: null,
-      alert_areas: null,
-      alert_min_severity: "minor",
-      alert_max_age: 24,
-      rain_consensus: true,
-      observed_condition: null,
-      rain_rate: null,
-      illuminance: null,
-      illuminance_factor: 120,
-      illuminance_max: null,
-      dengue: null,
-      breeding: null,
-      beach: false,
-      waves: null,
-      beach_max_wave: 1.0,
-      beach_max_uv: 8,
-      best_max_feels: null,
-      best_max_uv: 3,
-      glow: true,
-      nowcast: null,
-    }, config);
+    this._config = Object.assign({}, TWC_DEFAULTS, { sources: [config.weather] }, config);
     if (typeof this._config.alerts === "string") this._config.alerts = [this._config.alerts];
     if (typeof this._config.alert_areas === "string") this._config.alert_areas = [this._config.alert_areas];
+    this._config.sources = Array.isArray(this._config.sources) ? [...this._config.sources] : [this._config.weather];
     if (!this._config.sources.includes(this._config.weather)) this._config.sources.unshift(this._config.weather);
     const ap = this._config.asset_path;
     if (ap != null && !/^[A-Za-z0-9_\-./~%]+$/.test(String(ap))) throw new Error("asset_path: use a plain path such as /local/tropical-weather/photoreal");
@@ -1883,6 +2023,216 @@ TropicalWeatherCard.styles = `
   .empty { padding: 24px 0; text-align: center; opacity: .6; font-size: 13px; }
   @media (prefers-reduced-motion: reduce) { .alert, .tile.hot { animation: none; } }
 `;
+
+// ---------- Visual editor ----------
+// ha-form and the selectors are loaded lazily by Home Assistant; opening the editor of a built-in
+// card once makes sure they are defined before our form renders.
+async function twcLoadEditorParts() {
+  if (customElements.get("ha-form") && customElements.get("ha-selector")) return;
+  try {
+    const helpers = window.loadCardHelpers ? await window.loadCardHelpers() : null;
+    const card = helpers && await helpers.createCardElement({ type: "entities", entities: [] });
+    if (card && card.constructor.getConfigElement) await card.constructor.getConfigElement();
+  } catch (e) { /* the editor still works once Home Assistant has loaded ha-form */ }
+}
+
+const TWC_LANG_NAMES = { en: "English", de: "Deutsch", th: "ไทย", vi: "Tiếng Việt", id: "Bahasa Indonesia", ms: "Bahasa Melayu", fil: "Filipino", km: "ខ្មែរ", lo: "ລາວ", my: "မြန်မာ", "zh-Hans": "简体中文", "zh-Hant": "繁體中文", ja: "日本語", ko: "한국어", hi: "हिन्दी", bn: "বাংলা", ne: "नेपाली", si: "සිංහල", ta: "தமிழ்" };
+
+// entity filters: device classes where sensors normally carry one; a value already set that does
+// not match is never hidden (the filter is dropped for that field)
+const ED_SENSOR = [{ domain: "sensor" }];
+const edDc = (...dc) => [{ domain: "sensor", device_class: dc }];
+
+class TropicalWeatherCardEditor extends HTMLElement {
+  setConfig(config) {
+    const cfg = Object.assign({}, config || {});
+    // our own config-changed coming back: keep the form data (empty rows, text being typed)
+    if (this._emitted && JSON.stringify(cfg) === this._emitted) { this._config = cfg; return; }
+    this._config = cfg;
+    this._data = this._toData(cfg);
+    this._render();
+  }
+
+  set hass(hass) {
+    const first = !this._hass;
+    this._hass = hass;
+    if (this._form) this._form.hass = hass;
+    if (first) this._render();
+  }
+
+  connectedCallback() { twcLoadEditorParts().then(() => this._render()); }
+
+  _lang() {
+    const h = this._hass;
+    return resolveLang((h && h.locale && h.locale.language) || (h && h.language) || "en");
+  }
+  _label(key) {
+    const l = this._lang();
+    return (I18N_ED[l] && I18N_ED[l][key]) || I18N_ED.en[key] || key;
+  }
+  _help(key) {
+    const l = this._lang();
+    return (I18N_ED_HELP[l] && I18N_ED_HELP[l][key]) || I18N_ED_HELP.en[key] || undefined;
+  }
+
+  // form data: defaults shown where the option is not set, alerts split into "auto" + entities
+  _toData(cfg) {
+    const d = Object.assign({}, cfg);
+    for (const k of ED_DEFAULT_KEYS) if (d[k] === undefined || d[k] === null) d[k] = TWC_DEFAULTS[k];
+    const al = cfg.alerts == null ? [] : Array.isArray(cfg.alerts) ? cfg.alerts : [cfg.alerts];
+    d._alerts_auto = al.includes("auto");
+    d.alerts = al.filter((a) => a !== "auto");
+    if (typeof d.alert_areas === "string") d.alert_areas = [d.alert_areas];
+    if (typeof d.sources === "string") d.sources = [d.sources];
+    return d;
+  }
+
+  _entity(name, filter) {
+    const cur = this._config && this._config[name];
+    const ids = Array.isArray(cur) ? cur : cur ? [cur] : [];
+    const st = this._hass ? this._hass.states : {};
+    const fits = (id) => {
+      const s = st[id];
+      if (!s) return true;
+      return filter.some((f) => (!f.domain || id.startsWith(f.domain + ".")) && (!f.device_class || f.device_class.includes(s.attributes && s.attributes.device_class)));
+    };
+    const sel = filter && ids.every(fits) ? { filter } : {};
+    return { name, selector: { entity: sel } };
+  }
+
+  _schema() {
+    const num = (name, o = {}) => ({ name, selector: { number: Object.assign({ mode: "box" }, o) } });
+    const bool = (name) => ({ name, selector: { boolean: {} } });
+    const text = (name, o = {}) => ({ name, selector: { text: o } });
+    const select = (name, options) => ({ name, selector: { select: { mode: "dropdown", options } } });
+    const sec = (key, icon, schema, expanded) => ({ type: "expandable", name: "", flatten: true, title: this._label(key), icon, expanded: !!expanded, schema });
+    const langs = [{ value: "auto", label: this._label("opt_auto") }, ...Object.keys(TWC_LANG_NAMES).map((k) => ({ value: k, label: TWC_LANG_NAMES[k] }))];
+    const multi = this._entity("sources", [{ domain: "weather" }]);
+    multi.selector.entity.multiple = true;
+    const alerts = this._entity("alerts", null);
+    alerts.selector.entity.multiple = true;
+    return [
+      sec("sec_basic", "mdi:weather-partly-cloudy", [
+        this._entity("weather", [{ domain: "weather" }]),
+        text("name"),
+        multi,
+        this._entity("sun", [{ domain: "sun" }]),
+        select("language", langs),
+        select("climate", ["auto", "tropical", "subtropical", "temperate"].map((v) => ({ value: v, label: this._label(v === "auto" ? "opt_auto" : "climate_" + v) }))),
+      ], true),
+      sec("sec_sensors", "mdi:thermometer", [
+        this._entity("temperature", edDc("temperature")),
+        this._entity("humidity", edDc("humidity")),
+        this._entity("pressure", edDc("pressure", "atmospheric_pressure")),
+        this._entity("pressure_trend", ED_SENSOR),
+        num("elevation", { unit_of_measurement: "m", step: 1 }),
+        num("pressure_offset", { unit_of_measurement: "hPa", step: 0.1 }),
+        this._entity("solar_radiation", ED_SENSOR),
+        this._entity("rain_rate", edDc("precipitation_intensity", "precipitation")),
+        this._entity("illuminance", edDc("illuminance")),
+        num("illuminance_factor", { min: 1, step: 1 }),
+        num("illuminance_max", { min: 1, unit_of_measurement: "lx", step: 1 }),
+        this._entity("observed_condition", null),
+        this._entity("wind_gust", edDc("wind_speed")),
+      ]),
+      sec("sec_planner", "mdi:calendar-clock", [
+        bool("insights"),
+        num("best_max_feels", { unit_of_measurement: "°C", step: 0.5 }),
+        num("best_max_uv", { min: 0.5, max: 15, step: 0.5 }),
+        this._entity("breeding", ED_SENSOR),
+        this._entity("dengue", ED_SENSOR),
+        bool("beach"),
+        this._entity("waves", ED_SENSOR),
+        num("beach_max_wave", { min: 0.1, max: 10, step: 0.1, unit_of_measurement: "m" }),
+        num("beach_max_uv", { min: 1, max: 15, step: 1 }),
+        this._entity("nowcast", ED_SENSOR),
+      ]),
+      sec("sec_sea", "mdi:waves", [
+        this._entity("sea_temperature", ED_SENSOR),
+        this._entity("tide", ED_SENSOR),
+        this._entity("lightning_distance", ED_SENSOR),
+        this._entity("lightning_counter", ED_SENSOR),
+        this._entity("lightning_azimuth", ED_SENSOR),
+        num("lightning_alert_km", { min: 1, step: 1, unit_of_measurement: "km" }),
+        this._entity("cyclone", ED_SENSOR),
+        num("cyclone_alert_km", { min: 1, step: 10, unit_of_measurement: "km" }),
+      ]),
+      sec("sec_alerts", "mdi:alert-outline", [
+        bool("_alerts_auto"),
+        alerts,
+        text("alert_areas", { multiple: true }),
+        select("alert_min_severity", ["minor", "moderate", "severe", "extreme"].map((v) => ({ value: v, label: this._label("sev_" + v) }))),
+        num("alert_max_age", { min: 1, step: 1, unit_of_measurement: "h" }),
+      ]),
+      sec("sec_look", "mdi:palette-outline", [
+        bool("show_week"),
+        num("show_hours", { min: 1, max: 168, step: 1 }),
+        num("show_hours_compact", { min: 1, max: 6, step: 1 }),
+        text("asset_path"),
+        bool("tropical_mode"),
+        bool("rain_consensus"),
+        bool("glow"),
+      ]),
+    ];
+  }
+
+  _render() {
+    if (!this._hass || !this._config || !customElements.get("ha-form")) return;
+    if (!this._form) {
+      this.innerHTML = "";
+      const style = document.createElement("style");
+      style.textContent = ".twc-note{margin:12px 4px 4px;color:var(--secondary-text-color);font-size:13px;line-height:1.4}";
+      this._form = document.createElement("ha-form");
+      this._form.computeLabel = (s) => this._label(s.name === "_alerts_auto" ? "alerts_auto" : s.name);
+      this._form.computeHelper = (s) => this._help(s.name === "_alerts_auto" ? "alerts_auto" : s.name);
+      this._form.addEventListener("value-changed", (ev) => this._changed(ev));
+      this._note = document.createElement("p");
+      this._note.className = "twc-note";
+      this.append(style, this._form, this._note);
+    }
+    this._form.hass = this._hass;
+    const schema = this._schema(), key = JSON.stringify(schema);
+    if (key !== this._schemaKey) { this._schemaKey = key; this._form.schema = schema; }
+    this._form.data = this._data;
+    this._note.textContent = this._label("radar_note") + (this._config.radar_card ? " ✓ radar_card" : "");
+  }
+
+  _changed(ev) {
+    ev.stopPropagation();
+    const v = Object.assign({}, ev.detail.value);
+    this._data = v;
+    const before = this._config;
+    const out = Object.assign({}, before);
+    const empty = (x) => x === undefined || x === null || (typeof x === "string" && !x.trim()) || (typeof x === "number" && !Number.isFinite(x)) || (Array.isArray(x) && !x.length);
+    for (const k of ED_FIELDS) {
+      let x = v[k];
+      if (Array.isArray(x)) x = x.filter((e) => !empty(e));
+      if (empty(x)) { delete out[k]; continue; }
+      // a default only shown in the form is not written into the config
+      if (!(k in before) && k in TWC_DEFAULTS && JSON.stringify(x) === JSON.stringify(TWC_DEFAULTS[k])) continue;
+      out[k] = x;
+    }
+    const alerts = (v.alerts || []).filter((e) => !empty(e) && e !== "auto");
+    if (v._alerts_auto) alerts.unshift("auto");
+    const prev = before.alerts == null ? [] : Array.isArray(before.alerts) ? before.alerts : [before.alerts];
+    if (!alerts.length) delete out.alerts;
+    else if (JSON.stringify(alerts) !== JSON.stringify(prev)) out.alerts = alerts;
+    if (JSON.stringify(out) === JSON.stringify(before)) return;
+    this._config = out;
+    this._emitted = JSON.stringify(out);
+    this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: out }, bubbles: true, composed: true }));
+    this._render();
+  }
+}
+
+const ED_FIELDS = ["weather", "name", "sources", "sun", "language", "climate",
+  "temperature", "humidity", "pressure", "pressure_trend", "elevation", "pressure_offset", "solar_radiation", "rain_rate", "illuminance", "illuminance_factor", "illuminance_max", "observed_condition", "wind_gust",
+  "insights", "best_max_feels", "best_max_uv", "breeding", "dengue", "beach", "waves", "beach_max_wave", "beach_max_uv", "nowcast",
+  "sea_temperature", "tide", "lightning_distance", "lightning_counter", "lightning_azimuth", "lightning_alert_km", "cyclone", "cyclone_alert_km",
+  "alert_areas", "alert_min_severity", "alert_max_age",
+  "show_week", "show_hours", "show_hours_compact", "asset_path", "tropical_mode", "rain_consensus", "glow"];
+const ED_DEFAULT_KEYS = ED_FIELDS.filter((k) => TWC_DEFAULTS[k] !== null && TWC_DEFAULTS[k] !== undefined);
+if (!customElements.get("tropical-weather-card-editor")) customElements.define("tropical-weather-card-editor", TropicalWeatherCardEditor);
 
 customElements.define("tropical-weather-card", TropicalWeatherCard);
 window.customCards = window.customCards || [];

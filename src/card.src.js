@@ -4,7 +4,7 @@
  * A weather card built for the tropics: monsoon, heat, cyclones, thunderstorms,
  * tides and what the weather means for your day. MIT License.
  */
-const TWC_VERSION = "1.7.7";
+const TWC_VERSION = "1.8.0";
 
 /*__I18N__*/
 let LANG = "en";
@@ -199,6 +199,57 @@ function icon(name, size = 28) {
   return `<img class="wxi" src="${iconUrl(name)}" width="${size}" height="${size}" alt="">`;
 }
 
+// option defaults (also shown by the visual editor)
+const TWC_DEFAULTS = {
+  name: null,
+  temperature: null,
+  humidity: null,
+  tide: null,
+  sun: "sun.sun",
+  show_hours: 24,
+  show_hours_compact: 3,
+  tropical_mode: true,
+  climate: "auto",
+  show_week: true,
+  sea_temperature: null,
+  pressure: null,
+  pressure_offset: 0,
+  elevation: null,
+  pressure_trend: null,
+  lightning_distance: null,
+  lightning_counter: null,
+  lightning_azimuth: null,
+  lightning_alert_km: 15,
+  cyclone: null,
+  cyclone_alert_km: 400,
+  radar_card: null,
+  asset_path: null,
+  wind_gust: null,
+  language: "auto",
+  solar_radiation: null,
+  insights: true,
+  alerts: null,
+  alert_areas: null,
+  alert_min_severity: "minor",
+  alert_max_age: 24,
+  rain_consensus: true,
+  observed_condition: null,
+  rain_rate: null,
+  illuminance: null,
+  illuminance_factor: 120,
+  illuminance_max: null,
+  dengue: null,
+  breeding: null,
+  beach: false,
+  waves: null,
+  beach_max_wave: 1.0,
+  beach_max_uv: 8,
+  best_max_feels: null,
+  best_max_uv: 3,
+  glow: true,
+  nowcast: null,
+};
+
 class TropicalWeatherCard extends HTMLElement {
   constructor() {
     super();
@@ -216,64 +267,27 @@ class TropicalWeatherCard extends HTMLElement {
   }
 
   static getStubConfig(hass) {
-    const w = Object.keys((hass && hass.states) || {}).find((e) => e.startsWith("weather."));
-    return { weather: w || "weather.home" };
+    const states = (hass && hass.states) || {};
+    const all = Object.keys(states).filter((e) => e.startsWith("weather.")).sort();
+    const ok = all.filter((e) => !["unavailable", "unknown"].includes(states[e].state));
+    const w = ok.find((e) => e === "weather.forecast_home") || ok[0] || all[0] || "weather.home";
+    const cfg = { weather: w };
+    const more = ok.filter((e) => e !== w).slice(0, 3);
+    if (more.length) cfg.sources = [w, ...more];
+    return cfg;
+  }
+
+  static async getConfigElement() {
+    await twcLoadEditorParts();
+    return document.createElement("tropical-weather-card-editor");
   }
 
   setConfig(config) {
     if (!config.weather) throw new Error("weather: set a weather entity (e.g. weather.home)");
-    this._config = Object.assign({
-      name: null,
-      sources: [config.weather],
-      temperature: null,
-      humidity: null,
-      tide: null,
-      sun: "sun.sun",
-      show_hours: 24,
-      show_hours_compact: 3,
-      tropical_mode: true,
-      climate: "auto",
-      show_week: true,
-      sea_temperature: null,
-      pressure: null,
-      pressure_offset: 0,
-      elevation: null,
-      pressure_trend: null,
-      lightning_distance: null,
-      lightning_counter: null,
-      lightning_azimuth: null,
-      lightning_alert_km: 15,
-      cyclone: null,
-      cyclone_alert_km: 400,
-      radar_card: null,
-      asset_path: null,
-      wind_gust: null,
-      language: "auto",
-      solar_radiation: null,
-      insights: true,
-      alerts: null,
-      alert_areas: null,
-      alert_min_severity: "minor",
-      alert_max_age: 24,
-      rain_consensus: true,
-      observed_condition: null,
-      rain_rate: null,
-      illuminance: null,
-      illuminance_factor: 120,
-      illuminance_max: null,
-      dengue: null,
-      breeding: null,
-      beach: false,
-      waves: null,
-      beach_max_wave: 1.0,
-      beach_max_uv: 8,
-      best_max_feels: null,
-      best_max_uv: 3,
-      glow: true,
-      nowcast: null,
-    }, config);
+    this._config = Object.assign({}, TWC_DEFAULTS, { sources: [config.weather] }, config);
     if (typeof this._config.alerts === "string") this._config.alerts = [this._config.alerts];
     if (typeof this._config.alert_areas === "string") this._config.alert_areas = [this._config.alert_areas];
+    this._config.sources = Array.isArray(this._config.sources) ? [...this._config.sources] : [this._config.weather];
     if (!this._config.sources.includes(this._config.weather)) this._config.sources.unshift(this._config.weather);
     const ap = this._config.asset_path;
     if (ap != null && !/^[A-Za-z0-9_\-./~%]+$/.test(String(ap))) throw new Error("asset_path: use a plain path such as /local/tropical-weather/photoreal");
@@ -1634,6 +1648,216 @@ TropicalWeatherCard.styles = `
   .empty { padding: 24px 0; text-align: center; opacity: .6; font-size: 13px; }
   @media (prefers-reduced-motion: reduce) { .alert, .tile.hot { animation: none; } }
 `;
+
+// ---------- Visual editor ----------
+// ha-form and the selectors are loaded lazily by Home Assistant; opening the editor of a built-in
+// card once makes sure they are defined before our form renders.
+async function twcLoadEditorParts() {
+  if (customElements.get("ha-form") && customElements.get("ha-selector")) return;
+  try {
+    const helpers = window.loadCardHelpers ? await window.loadCardHelpers() : null;
+    const card = helpers && await helpers.createCardElement({ type: "entities", entities: [] });
+    if (card && card.constructor.getConfigElement) await card.constructor.getConfigElement();
+  } catch (e) { /* the editor still works once Home Assistant has loaded ha-form */ }
+}
+
+const TWC_LANG_NAMES = { en: "English", de: "Deutsch", th: "ไทย", vi: "Tiếng Việt", id: "Bahasa Indonesia", ms: "Bahasa Melayu", fil: "Filipino", km: "ខ្មែរ", lo: "ລາວ", my: "မြန်မာ", "zh-Hans": "简体中文", "zh-Hant": "繁體中文", ja: "日本語", ko: "한국어", hi: "हिन्दी", bn: "বাংলা", ne: "नेपाली", si: "සිංහල", ta: "தமிழ்" };
+
+// entity filters: device classes where sensors normally carry one; a value already set that does
+// not match is never hidden (the filter is dropped for that field)
+const ED_SENSOR = [{ domain: "sensor" }];
+const edDc = (...dc) => [{ domain: "sensor", device_class: dc }];
+
+class TropicalWeatherCardEditor extends HTMLElement {
+  setConfig(config) {
+    const cfg = Object.assign({}, config || {});
+    // our own config-changed coming back: keep the form data (empty rows, text being typed)
+    if (this._emitted && JSON.stringify(cfg) === this._emitted) { this._config = cfg; return; }
+    this._config = cfg;
+    this._data = this._toData(cfg);
+    this._render();
+  }
+
+  set hass(hass) {
+    const first = !this._hass;
+    this._hass = hass;
+    if (this._form) this._form.hass = hass;
+    if (first) this._render();
+  }
+
+  connectedCallback() { twcLoadEditorParts().then(() => this._render()); }
+
+  _lang() {
+    const h = this._hass;
+    return resolveLang((h && h.locale && h.locale.language) || (h && h.language) || "en");
+  }
+  _label(key) {
+    const l = this._lang();
+    return (I18N_ED[l] && I18N_ED[l][key]) || I18N_ED.en[key] || key;
+  }
+  _help(key) {
+    const l = this._lang();
+    return (I18N_ED_HELP[l] && I18N_ED_HELP[l][key]) || I18N_ED_HELP.en[key] || undefined;
+  }
+
+  // form data: defaults shown where the option is not set, alerts split into "auto" + entities
+  _toData(cfg) {
+    const d = Object.assign({}, cfg);
+    for (const k of ED_DEFAULT_KEYS) if (d[k] === undefined || d[k] === null) d[k] = TWC_DEFAULTS[k];
+    const al = cfg.alerts == null ? [] : Array.isArray(cfg.alerts) ? cfg.alerts : [cfg.alerts];
+    d._alerts_auto = al.includes("auto");
+    d.alerts = al.filter((a) => a !== "auto");
+    if (typeof d.alert_areas === "string") d.alert_areas = [d.alert_areas];
+    if (typeof d.sources === "string") d.sources = [d.sources];
+    return d;
+  }
+
+  _entity(name, filter) {
+    const cur = this._config && this._config[name];
+    const ids = Array.isArray(cur) ? cur : cur ? [cur] : [];
+    const st = this._hass ? this._hass.states : {};
+    const fits = (id) => {
+      const s = st[id];
+      if (!s) return true;
+      return filter.some((f) => (!f.domain || id.startsWith(f.domain + ".")) && (!f.device_class || f.device_class.includes(s.attributes && s.attributes.device_class)));
+    };
+    const sel = filter && ids.every(fits) ? { filter } : {};
+    return { name, selector: { entity: sel } };
+  }
+
+  _schema() {
+    const num = (name, o = {}) => ({ name, selector: { number: Object.assign({ mode: "box" }, o) } });
+    const bool = (name) => ({ name, selector: { boolean: {} } });
+    const text = (name, o = {}) => ({ name, selector: { text: o } });
+    const select = (name, options) => ({ name, selector: { select: { mode: "dropdown", options } } });
+    const sec = (key, icon, schema, expanded) => ({ type: "expandable", name: "", flatten: true, title: this._label(key), icon, expanded: !!expanded, schema });
+    const langs = [{ value: "auto", label: this._label("opt_auto") }, ...Object.keys(TWC_LANG_NAMES).map((k) => ({ value: k, label: TWC_LANG_NAMES[k] }))];
+    const multi = this._entity("sources", [{ domain: "weather" }]);
+    multi.selector.entity.multiple = true;
+    const alerts = this._entity("alerts", null);
+    alerts.selector.entity.multiple = true;
+    return [
+      sec("sec_basic", "mdi:weather-partly-cloudy", [
+        this._entity("weather", [{ domain: "weather" }]),
+        text("name"),
+        multi,
+        this._entity("sun", [{ domain: "sun" }]),
+        select("language", langs),
+        select("climate", ["auto", "tropical", "subtropical", "temperate"].map((v) => ({ value: v, label: this._label(v === "auto" ? "opt_auto" : "climate_" + v) }))),
+      ], true),
+      sec("sec_sensors", "mdi:thermometer", [
+        this._entity("temperature", edDc("temperature")),
+        this._entity("humidity", edDc("humidity")),
+        this._entity("pressure", edDc("pressure", "atmospheric_pressure")),
+        this._entity("pressure_trend", ED_SENSOR),
+        num("elevation", { unit_of_measurement: "m", step: 1 }),
+        num("pressure_offset", { unit_of_measurement: "hPa", step: 0.1 }),
+        this._entity("solar_radiation", ED_SENSOR),
+        this._entity("rain_rate", edDc("precipitation_intensity", "precipitation")),
+        this._entity("illuminance", edDc("illuminance")),
+        num("illuminance_factor", { min: 1, step: 1 }),
+        num("illuminance_max", { min: 1, unit_of_measurement: "lx", step: 1 }),
+        this._entity("observed_condition", null),
+        this._entity("wind_gust", edDc("wind_speed")),
+      ]),
+      sec("sec_planner", "mdi:calendar-clock", [
+        bool("insights"),
+        num("best_max_feels", { unit_of_measurement: "°C", step: 0.5 }),
+        num("best_max_uv", { min: 0.5, max: 15, step: 0.5 }),
+        this._entity("breeding", ED_SENSOR),
+        this._entity("dengue", ED_SENSOR),
+        bool("beach"),
+        this._entity("waves", ED_SENSOR),
+        num("beach_max_wave", { min: 0.1, max: 10, step: 0.1, unit_of_measurement: "m" }),
+        num("beach_max_uv", { min: 1, max: 15, step: 1 }),
+        this._entity("nowcast", ED_SENSOR),
+      ]),
+      sec("sec_sea", "mdi:waves", [
+        this._entity("sea_temperature", ED_SENSOR),
+        this._entity("tide", ED_SENSOR),
+        this._entity("lightning_distance", ED_SENSOR),
+        this._entity("lightning_counter", ED_SENSOR),
+        this._entity("lightning_azimuth", ED_SENSOR),
+        num("lightning_alert_km", { min: 1, step: 1, unit_of_measurement: "km" }),
+        this._entity("cyclone", ED_SENSOR),
+        num("cyclone_alert_km", { min: 1, step: 10, unit_of_measurement: "km" }),
+      ]),
+      sec("sec_alerts", "mdi:alert-outline", [
+        bool("_alerts_auto"),
+        alerts,
+        text("alert_areas", { multiple: true }),
+        select("alert_min_severity", ["minor", "moderate", "severe", "extreme"].map((v) => ({ value: v, label: this._label("sev_" + v) }))),
+        num("alert_max_age", { min: 1, step: 1, unit_of_measurement: "h" }),
+      ]),
+      sec("sec_look", "mdi:palette-outline", [
+        bool("show_week"),
+        num("show_hours", { min: 1, max: 168, step: 1 }),
+        num("show_hours_compact", { min: 1, max: 6, step: 1 }),
+        text("asset_path"),
+        bool("tropical_mode"),
+        bool("rain_consensus"),
+        bool("glow"),
+      ]),
+    ];
+  }
+
+  _render() {
+    if (!this._hass || !this._config || !customElements.get("ha-form")) return;
+    if (!this._form) {
+      this.innerHTML = "";
+      const style = document.createElement("style");
+      style.textContent = ".twc-note{margin:12px 4px 4px;color:var(--secondary-text-color);font-size:13px;line-height:1.4}";
+      this._form = document.createElement("ha-form");
+      this._form.computeLabel = (s) => this._label(s.name === "_alerts_auto" ? "alerts_auto" : s.name);
+      this._form.computeHelper = (s) => this._help(s.name === "_alerts_auto" ? "alerts_auto" : s.name);
+      this._form.addEventListener("value-changed", (ev) => this._changed(ev));
+      this._note = document.createElement("p");
+      this._note.className = "twc-note";
+      this.append(style, this._form, this._note);
+    }
+    this._form.hass = this._hass;
+    const schema = this._schema(), key = JSON.stringify(schema);
+    if (key !== this._schemaKey) { this._schemaKey = key; this._form.schema = schema; }
+    this._form.data = this._data;
+    this._note.textContent = this._label("radar_note") + (this._config.radar_card ? " ✓ radar_card" : "");
+  }
+
+  _changed(ev) {
+    ev.stopPropagation();
+    const v = Object.assign({}, ev.detail.value);
+    this._data = v;
+    const before = this._config;
+    const out = Object.assign({}, before);
+    const empty = (x) => x === undefined || x === null || (typeof x === "string" && !x.trim()) || (typeof x === "number" && !Number.isFinite(x)) || (Array.isArray(x) && !x.length);
+    for (const k of ED_FIELDS) {
+      let x = v[k];
+      if (Array.isArray(x)) x = x.filter((e) => !empty(e));
+      if (empty(x)) { delete out[k]; continue; }
+      // a default only shown in the form is not written into the config
+      if (!(k in before) && k in TWC_DEFAULTS && JSON.stringify(x) === JSON.stringify(TWC_DEFAULTS[k])) continue;
+      out[k] = x;
+    }
+    const alerts = (v.alerts || []).filter((e) => !empty(e) && e !== "auto");
+    if (v._alerts_auto) alerts.unshift("auto");
+    const prev = before.alerts == null ? [] : Array.isArray(before.alerts) ? before.alerts : [before.alerts];
+    if (!alerts.length) delete out.alerts;
+    else if (JSON.stringify(alerts) !== JSON.stringify(prev)) out.alerts = alerts;
+    if (JSON.stringify(out) === JSON.stringify(before)) return;
+    this._config = out;
+    this._emitted = JSON.stringify(out);
+    this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: out }, bubbles: true, composed: true }));
+    this._render();
+  }
+}
+
+const ED_FIELDS = ["weather", "name", "sources", "sun", "language", "climate",
+  "temperature", "humidity", "pressure", "pressure_trend", "elevation", "pressure_offset", "solar_radiation", "rain_rate", "illuminance", "illuminance_factor", "illuminance_max", "observed_condition", "wind_gust",
+  "insights", "best_max_feels", "best_max_uv", "breeding", "dengue", "beach", "waves", "beach_max_wave", "beach_max_uv", "nowcast",
+  "sea_temperature", "tide", "lightning_distance", "lightning_counter", "lightning_azimuth", "lightning_alert_km", "cyclone", "cyclone_alert_km",
+  "alert_areas", "alert_min_severity", "alert_max_age",
+  "show_week", "show_hours", "show_hours_compact", "asset_path", "tropical_mode", "rain_consensus", "glow"];
+const ED_DEFAULT_KEYS = ED_FIELDS.filter((k) => TWC_DEFAULTS[k] !== null && TWC_DEFAULTS[k] !== undefined);
+if (!customElements.get("tropical-weather-card-editor")) customElements.define("tropical-weather-card-editor", TropicalWeatherCardEditor);
 
 customElements.define("tropical-weather-card", TropicalWeatherCard);
 window.customCards = window.customCards || [];
