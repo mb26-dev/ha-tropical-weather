@@ -4,7 +4,7 @@
  * A weather card built for the tropics: monsoon, heat, cyclones, thunderstorms,
  * tides and what the weather means for your day. MIT License.
  */
-const TWC_VERSION = "1.8.0";
+const TWC_VERSION = "1.9.0";
 
 /*__I18N__*/
 let LANG = "en";
@@ -248,6 +248,9 @@ const TWC_DEFAULTS = {
   best_max_uv: 3,
   glow: true,
   nowcast: null,
+  flood: false,
+  flood_heavy_mm: 35,
+  flood_very_heavy_mm: 90,
 };
 
 class TropicalWeatherCard extends HTMLElement {
@@ -294,7 +297,8 @@ class TropicalWeatherCard extends HTMLElement {
     if (ap) this._config.asset_path = String(ap).replace(/\/+$/, "");
     this.toggleAttribute("noglow", this._config.glow === false);
     if (this._config.best_max_feels != null) { const v = num(this._config.best_max_feels); if (v === null) throw new Error("best_max_feels: use a number"); this._config.best_max_feels = v; }
-    for (const k of ["beach_max_wave", "beach_max_uv", "best_max_uv"]) { const v = num(this._config[k]); if (v === null || v <= 0) throw new Error(`${k}: use a positive number`); this._config[k] = v; }
+    for (const k of ["beach_max_wave", "beach_max_uv", "best_max_uv", "flood_heavy_mm", "flood_very_heavy_mm"]) { const v = num(this._config[k]); if (v === null || v <= 0) throw new Error(`${k}: use a positive number`); this._config[k] = v; }
+    if (this._config.flood_very_heavy_mm <= this._config.flood_heavy_mm) throw new Error("flood_very_heavy_mm: must be above flood_heavy_mm");
     this._lastKey = "";
   }
 
@@ -796,7 +800,112 @@ class TropicalWeatherCard extends HTMLElement {
     // 5) beach time (opt-in): daylight, dry, no thunder, UV and waves below the limits, not near low tide
     if (this._config.beach) { const b = this._beachTile(rows, dayKey, today, cap); if (b) tiles.push(b); }
 
-    return `<div class="tiles ins-row${tiles.length === 5 ? " five" : ""}">${tiles.join("")}</div>`;
+    // 6) flood risk (opt-in): measured rain of the last 24 / 72 h plus the forecast for the next 6 h
+    if (this._config.flood) tiles.push(this._floodTile());
+
+    return `<div class="tiles ins-row${tiles.length === 5 ? " five" : tiles.length === 6 ? " six" : ""}">${tiles.join("")}</div>`;
+  }
+
+  // ---------- heavy rain / flood risk ----------
+  // measured rain of the last 72 h from the rain gauge (rain_rate) as pieces {t, mm, dur}: recorder long-term
+  // statistics (hourly mean of a rate sensor in mm/h, hourly change of an accumulating sensor in mm), the time
+  // after the last statistic from the state history. Loaded in the background, refreshed every 10 minutes.
+  _rainHist() {
+    const id = this._config.rain_rate;
+    if (!id || !this._hass.callWS) return null;
+    const c = this._rh;
+    if (c && c.id === id && (c.busy || Date.now() - c.at < 600000)) return c.res;
+    const entry = { id, at: Date.now(), busy: true, res: c && c.id === id ? c.res : null };
+    this._rh = entry;
+    this._loadRain(id)
+      .then((res) => { entry.res = res; })
+      .catch(() => { entry.res = entry.res || { pieces: [] }; })
+      .finally(() => { entry.busy = false; entry.at = Date.now(); if (this._rh === entry) this._render(); });
+    return entry.res;
+  }
+
+  async _loadRain(id) {
+    const now = Date.now(), start = now - 72 * 3600000;
+    const ws = (msg) => Promise.resolve().then(() => this._hass.callWS(msg)).catch(() => null);
+    const meta = await ws({ type: "recorder/get_statistics_metadata", statistic_ids: [id] });
+    const m = Array.isArray(meta) ? meta.find((x) => x && x.statistic_id === id) : null;
+    const st = this._hass.states[id], a = (st && st.attributes) || {};
+    const unit = String((m && m.statistics_unit_of_measurement) || a.unit_of_measurement || "mm");
+    const rate = /\/\s*h$|per hour/i.test(unit) || a.device_class === "precipitation_intensity";
+    const k = /^in/i.test(unit) ? 25.4 : /^cm/i.test(unit) ? 10 : 1; // inches or cm -> mm
+    const pieces = [];
+    let statEnd = start;
+    if (m && (rate ? m.has_mean !== false : m.has_sum !== false)) {
+      const r = await ws({ type: "recorder/statistics_during_period", start_time: new Date(start).toISOString(), statistic_ids: [id], period: "hour", types: [rate ? "mean" : "change"] });
+      const rows = r && Array.isArray(r[id]) ? r[id] : [];
+      for (const row of rows) {
+        if (!row || typeof row !== "object") continue;
+        const t = typeof row.start === "number" ? row.start : Date.parse(row.start);
+        const v = num(rate ? row.mean : row.change);
+        if (!Number.isFinite(t) || t < start - 3600000 || t > now || v === null) continue;
+        pieces.push({ t, mm: Math.max(0, v) * k, dur: 3600000 });
+        statEnd = Math.max(statEnd, t + 3600000);
+      }
+    }
+    // the rest (the running hour, or everything without long-term statistics) from the state history
+    if (statEnd < now - 60000) {
+      const h = await ws({ type: "history/history_during_period", start_time: new Date(statEnd).toISOString(), entity_ids: [id], minimal_response: true, no_attributes: true, significant_changes_only: false });
+      const pts = (h && Array.isArray(h[id]) ? h[id] : []).map((x) => ({ t: Math.max(num(x && (x.lu ?? x.lc)) * 1000, statEnd), v: num(x && x.s) })).filter((x) => Number.isFinite(x.t));
+      pts.push({ t: now, v: null, end: true });
+      for (let i = 0; i < pts.length - 1; i++) {
+        const p = pts[i], q = pts[i + 1], dur = q.t - p.t;
+        if (dur <= 0 || p.v === null) continue;
+        if (rate) pieces.push({ t: p.t, mm: Math.max(0, p.v) * k * dur / 3600000, dur });
+        else if (!q.end && q.v !== null) pieces.push({ t: p.t, mm: (q.v >= p.v ? q.v - p.v : Math.max(q.v, 0)) * k, dur }); // a total that was reset in between
+        else pieces.push({ t: p.t, mm: 0, dur }); // the time since the last reading of a total: no rise seen
+      }
+    }
+    return { pieces };
+  }
+
+  // measured rain and covered hours since `hours` ago
+  _rainSince(pieces, hours) {
+    const from = Date.now() - hours * 3600000;
+    let mm = 0, cov = 0;
+    for (const p of pieces) {
+      if (p.t + p.dur <= from) continue;
+      const part = p.t >= from ? 1 : (p.t + p.dur - from) / p.dur;
+      mm += p.mm * part; cov += p.dur * part;
+    }
+    return { mm, h: Math.min(hours, Math.round(cov / 3600000)) };
+  }
+
+  _floodTile() {
+    const c = this._config, heavy = c.flood_heavy_mm, very = c.flood_very_heavy_mm, now = Date.now();
+    // forecast: rain of the next 6 h (per hour the median of all sources with rain_consensus), the running hour pro rata
+    let f6 = 0;
+    for (const x of this._ahead(7)) {
+      const t = Date.parse(x.datetime), from = Math.max(t, now), to = Math.min(t + 3600000, now + 6 * 3600000);
+      if (!(to > from)) continue;
+      const mm = num(this._rainVote(x).mm);
+      if (mm !== null && mm > 0) f6 += mm * (to - from) / 3600000;
+    }
+    // measured: only while the gauge is online (an offline gauge has gaps that look like dry hours)
+    const id = c.rain_rate, st = this._state(id);
+    const live = !!st && num(st.state) !== null;
+    let d24 = null, d72 = null, note = "";
+    if (live) {
+      const rh = this._rainHist();
+      if (rh && Array.isArray(rh.pieces)) {
+        const a = this._rainSince(rh.pieces, 24), b = this._rainSince(rh.pieces, 72);
+        if (a.h >= 1) { d24 = a; d72 = b; } else note = T("fl_fc_only");
+      }
+    } else note = id && st ? T("fl_offline") : T("fl_fc_only");
+    const m24 = d24 ? d24.mm : 0, load = m24 + f6;
+    const sat = !!d72 && d72.mm >= very;
+    const lvl = load >= very || (sat && load >= heavy) ? 3 : load >= heavy || (sat && f6 >= 0.3 * heavy) ? 2 : sat || load >= heavy / 2 ? 1 : 0;
+    const look = [["uv.low", "#4caf50"], ["uv.moderate", "#ffc107"], ["uv.high", "#ff9800"], ["uv.very_high", "#f44336"]][lvl];
+    const mmTxt = (v) => (v > 0 && v < 9.95 ? v.toFixed(1) : String(Math.round(v)));
+    const status = sat ? T("fl_saturated") : load >= very ? T("fl_very_heavy") : load >= heavy ? T("fl_heavy") : "";
+    const sub = [status, d24 ? T("fl_past", { m: mmTxt(d24.mm), h: d24.h }) : "", T("fl_next", { m: mmTxt(f6) })].filter(Boolean).join(" · ");
+    const line2 = d72 && d72.h > d24.h ? T("fl_past", { m: mmTxt(d72.mm), h: d72.h }) : note;
+    const tip = ` title="${esc(T("fl_thresholds", { a: heavy, b: very }))}"`;
+    return `<div class="tile ins fld"${tip}><span class="tl">${T("flood")}</span><img class="tic" src="${TILE_ICONS.flood}" alt=""><b class="sm" style="color:${look[1]}">${T(look[0])}</b><span class="ts">${sub}</span>${line2 ? `<span class="ts dgl">${line2}</span>` : ""}</div>`;
   }
 
   // Aedes biting peaks from the forecast hours: the sun-based peak window now, or the next one
@@ -1547,13 +1656,14 @@ TropicalWeatherCard.styles = `
   .tiles { grid-auto-flow: row dense; }
   .ins-row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .ins-row.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .ins-row.six { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .rain b.nc { font-weight: 600; }
   .tile.ins { position: relative; }
   .tile.ins .tl { padding-right: 44px; }
   .tile.ins .tic { position: absolute; top: 5px; right: 5px; width: 44px; height: 44px; pointer-events: none; filter: drop-shadow(0 1px 3px rgba(0,0,0,.5)); }
   .tile b.sm { font-size: 17px; }
   @container (max-width: 660px) { .ins-row.five { grid-template-columns: repeat(3, minmax(0, 1fr)); } .ins-row.five .tile:last-child { grid-column: span 2; } }
-  @container (max-width: 520px) { .ins-row, .ins-row.five { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @container (max-width: 520px) { .ins-row, .ins-row.five, .ins-row.six { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .content > :first-child { margin-top: -18px; position: relative; z-index: 2; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); background-color: rgba(20,24,32,.72); }
   .rng { display: flex; align-items: center; gap: 6px; justify-content: flex-end; font-size: 12px; margin-top: 3px; }
   .rng span { opacity: .8; }
@@ -1771,6 +1881,9 @@ class TropicalWeatherCardEditor extends HTMLElement {
         num("beach_max_wave", { min: 0.1, max: 10, step: 0.1, unit_of_measurement: "m" }),
         num("beach_max_uv", { min: 1, max: 15, step: 1 }),
         this._entity("nowcast", ED_SENSOR),
+        bool("flood"),
+        num("flood_heavy_mm", { min: 1, step: 1, unit_of_measurement: "mm" }),
+        num("flood_very_heavy_mm", { min: 1, step: 1, unit_of_measurement: "mm" }),
       ]),
       sec("sec_sea", "mdi:waves", [
         this._entity("sea_temperature", ED_SENSOR),
@@ -1852,7 +1965,7 @@ class TropicalWeatherCardEditor extends HTMLElement {
 
 const ED_FIELDS = ["weather", "name", "sources", "sun", "language", "climate",
   "temperature", "humidity", "pressure", "pressure_trend", "elevation", "pressure_offset", "solar_radiation", "rain_rate", "illuminance", "illuminance_factor", "illuminance_max", "observed_condition", "wind_gust",
-  "insights", "best_max_feels", "best_max_uv", "breeding", "dengue", "beach", "waves", "beach_max_wave", "beach_max_uv", "nowcast",
+  "insights", "best_max_feels", "best_max_uv", "breeding", "dengue", "beach", "waves", "beach_max_wave", "beach_max_uv", "nowcast", "flood", "flood_heavy_mm", "flood_very_heavy_mm",
   "sea_temperature", "tide", "lightning_distance", "lightning_counter", "lightning_azimuth", "lightning_alert_km", "cyclone", "cyclone_alert_km",
   "alert_areas", "alert_min_severity", "alert_max_age",
   "show_week", "show_hours", "show_hours_compact", "asset_path", "tropical_mode", "rain_consensus", "glow"];

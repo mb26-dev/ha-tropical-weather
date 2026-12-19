@@ -8,7 +8,7 @@ Monsoon downpours · heat stress · thunderstorms · cyclones · tides · and wh
 <p align="center">
   <a href="https://github.com/hacs/integration"><img src="https://img.shields.io/badge/HACS-Default-41BDF5.svg" alt="HACS Default"></a>
   <img src="https://img.shields.io/badge/Home%20Assistant-2024.1%2B-03a9f4" alt="Home Assistant 2024.1+">
-  <a href="https://github.com/mb26-dev/ha-tropical-weather/releases"><img src="https://raw.githubusercontent.com/mb26-dev/ha-tropical-weather/main/.github/badge-release.svg?v=1.8.0" alt="Release v1.8.0"></a>
+  <a href="https://github.com/mb26-dev/ha-tropical-weather/releases"><img src="https://raw.githubusercontent.com/mb26-dev/ha-tropical-weather/main/.github/badge-release.svg?v=1.9.0" alt="Release v1.9.0"></a>
   <img src="https://img.shields.io/badge/languages-19-d4af37" alt="19 languages">
   <a href="https://ko-fi.com/mb26dev"><img src="https://img.shields.io/badge/Ko--fi-Buy%20me%20a%20coffee-FF5E5B?logo=ko-fi&logoColor=white" alt="Buy me a coffee on Ko-fi"></a>
 </p>
@@ -64,6 +64,7 @@ Most weather cards are made for four seasons. In the tropics the questions are d
 - **Laundry** – does it dry outside today, until when, or not at all.
 - **Mosquitoes** – Aedes (dengue) biting risk for the current hour: breeding conditions from temperature, humidity and rain, combined with the time of day (peaks after sunrise and before sunset), heat, wind and rain. Shows the next peak biting window. With the `breeding` option the breeding pressure comes from rain actually measured over the last 14 days instead of the forecast. Optionally the real dengue situation in your region from [Mosquito Watch](https://github.com/mb26-dev/ha-mosquito-watch): weekly national surveillance data for Thailand, Brazil, Malaysia, Singapore and the United States, and monthly data for 85 countries worldwide.
 - **Beach time** (opt-in) – the next window for the beach: daylight, dry, no thunder, UV and waves below your limits and not near low tide. Shows the current wave height and whether the tide is rising or falling.
+- **Flood risk** (opt-in, new in 1.9.0) – heavy rain and flood risk from the rain your gauge measured in the last 24 and 72 hours plus the forecast for the next 6 hours: *Ground saturated · 48 mm in 24 h · +20 mm next 6 h*. Levels follow common tropical daily rainfall classes (heavy from 35 mm, very heavy from 90 mm in 24 h). Without a rain gauge the tile shows the forecast part and says so.
 - **Rain in the next hour** – with a minute-by-minute forecast (e.g. Pirate Weather minutely) the rain banner says when rain starts and how long it lasts, or when it stops: *Rain from approx. 15:40 · approx. 25 min*.
 
 **Official warnings**
@@ -165,6 +166,7 @@ breeding: sensor.mosquito_breeding_outlook   # Mosquito Watch, measured breeding
 beach: true                                  # beach time tile
 waves: sensor.current_wave_height            # wave height in m
 nowcast: sensor.pirate_weather_nowcast       # minute-by-minute rain, see below
+flood: true                                  # flood risk tile (uses rain_rate)
 alerts:                       # official warnings banner
   - auto                      # every CAP alert sensor
   - event.latest_alerts_from_thai_meteorological_department_tmd
@@ -209,6 +211,9 @@ radar_card:
 | `best_max_feels` | climate band | Highest feels-like temperature for *Best time outside*. Default: top of the comfortable band (32 °C tropical, 29 °C subtropical, 27 °C temperate). |
 | `best_max_uv` | `3` | Hours from this UV index on do not count as *Best time outside*. |
 | `nowcast` | – | A sensor with a minute-by-minute rain forecast (lists older than 15 minutes are ignored) in its `data` (or `minutely`) attribute: a list of `{time, precipIntensity, precipProbability}` as Pirate Weather delivers it. A minute counts as rain from 0.1 mm/h at 50 % probability. When rain starts within the next hour the rain banner shows when and for how long, or when it stops. A dry observation (`observed_condition`, `rain_rate`, `illuminance`) beats rain the forecast puts on the current minutes. See [Rain in the next hour](#rain-in-the-next-hour). |
+| `flood` | `false` | Shows the *Flood risk* tile: rain measured by `rain_rate` in the last 24 h and 72 h plus the forecast rain of the next 6 h (per hour the median of all `sources` with `rain_consensus`). See [Flood risk](#flood-risk). |
+| `flood_heavy_mm` | `35` | Rain in mm within 24 h from which it counts as *heavy rain*. |
+| `flood_very_heavy_mm` | `90` | Rain in mm within 24 h from which it counts as *very heavy rain*. 72 h of measured rain above this value counts as saturated ground. |
 | `alerts` | – | Warning entities for the banner. `auto` adds every CAP alert sensor (an entity with `severity` and `geocodes` or `identifier`). Also accepts event entities (feedreader), Meteoalarm and plain sensors whose state is the warning. |
 | `alert_areas` | – | Only show warnings whose `geocodes` or area description contain one of these codes or names (e.g. `TH-10`, `Bangkok`). Warnings without area information are always shown. |
 | `alert_min_severity` | `minor` | Lowest severity shown: `minor`, `moderate`, `severe` or `extreme`. Warnings without a severity count as `minor`. |
@@ -368,6 +373,26 @@ illuminance_max: 65535                     # only if your sensor saturates
 ```
 
 Mount the light sensor where it sees the open sky and gets no shade from walls or trees during the day.
+
+### Flood risk
+
+```yaml
+rain_rate: sensor.rain_gauge_rain_rate   # mm/h, or an accumulating sensor in mm
+flood: true
+# flood_heavy_mm: 35
+# flood_very_heavy_mm: 90
+```
+
+The tile adds up the rain your gauge measured from Home Assistant's long-term statistics (hourly mean of a rate sensor, hourly change of an accumulating sensor; values in inches are converted). The running hour, and sensors without statistics, come from the recorder history. It adds the forecast rain of the next 6 hours and rates the result:
+
+| Level | When |
+|---|---|
+| **Very high** | 24 h measured + 6 h forecast ≥ `flood_very_heavy_mm`, or saturated ground and ≥ `flood_heavy_mm` |
+| **High** | 24 h + 6 h ≥ `flood_heavy_mm`, or saturated ground and 30 % of `flood_heavy_mm` still to come in 6 h |
+| **Moderate** | saturated ground (72 h measured ≥ `flood_very_heavy_mm`), or 24 h + 6 h ≥ half of `flood_heavy_mm` |
+| **Low** | everything else |
+
+The default thresholds are the daily rainfall classes of the Thai Meteorological Department (TMD): *heavy rain* 35.1–90.0 mm and *very heavy rain* 90.1 mm or more in 24 h. Other weather services use other limits – the India Meteorological Department (IMD), for example, counts 64.5 mm as heavy and 115.6 mm as very heavy – so set them to your national classes or to what floods your street. When fewer than 24 or 72 hours are recorded, the tile says how many hours it covers (*12 mm in 5 h*). While the gauge is unavailable the tile uses the forecast only and shows *Rain gauge offline*, because the missing hours would look dry. Without `rain_rate` it shows the forecast part with *No rain gauge · forecast only*. It is a guide for your own place, not an official flood warning.
 
 ### Photorealistic pack
 
