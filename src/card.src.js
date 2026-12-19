@@ -900,7 +900,7 @@ class TropicalWeatherCard extends HTMLElement {
     const sat = !!d72 && d72.mm >= very;
     const lvl = load >= very || (sat && load >= heavy) ? 3 : load >= heavy || (sat && f6 >= 0.3 * heavy) ? 2 : sat || load >= heavy / 2 ? 1 : 0;
     const look = [["uv.low", "#4caf50"], ["uv.moderate", "#ffc107"], ["uv.high", "#ff9800"], ["uv.very_high", "#f44336"]][lvl];
-    const mmTxt = (v) => (v > 0 && v < 9.95 ? v.toFixed(1) : String(Math.round(v)));
+    const mmTxt = (v) => (v < 0.05 ? "0" : v < 9.95 ? v.toFixed(1) : String(Math.round(v)));
     const status = sat ? T("fl_saturated") : load >= very ? T("fl_very_heavy") : load >= heavy ? T("fl_heavy") : "";
     const sub = [status, d24 ? T("fl_past", { m: mmTxt(d24.mm), h: d24.h }) : "", T("fl_next", { m: mmTxt(f6) })].filter(Boolean).join(" · ");
     const line2 = d72 && d72.h > d24.h ? T("fl_past", { m: mmTxt(d72.mm), h: d72.h }) : note;
