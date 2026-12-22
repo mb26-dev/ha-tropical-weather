@@ -8,7 +8,7 @@ Monsoon downpours · heat stress · thunderstorms · cyclones · tides · and wh
 <p align="center">
   <a href="https://github.com/hacs/integration"><img src="https://img.shields.io/badge/HACS-Default-41BDF5.svg" alt="HACS Default"></a>
   <img src="https://img.shields.io/badge/Home%20Assistant-2024.1%2B-03a9f4" alt="Home Assistant 2024.1+">
-  <a href="https://github.com/mb26-dev/ha-tropical-weather/releases"><img src="https://raw.githubusercontent.com/mb26-dev/ha-tropical-weather/main/.github/badge-release.svg?v=1.9.0" alt="Release v1.9.0"></a>
+  <a href="https://github.com/mb26-dev/ha-tropical-weather/releases"><img src="https://raw.githubusercontent.com/mb26-dev/ha-tropical-weather/main/.github/badge-release.svg?v=1.10.0" alt="Release v1.10.0"></a>
   <img src="https://img.shields.io/badge/languages-19-d4af37" alt="19 languages">
   <a href="https://ko-fi.com/mb26dev"><img src="https://img.shields.io/badge/Ko--fi-Buy%20me%20a%20coffee-FF5E5B?logo=ko-fi&logoColor=white" alt="Buy me a coffee on Ko-fi"></a>
 </p>
@@ -48,6 +48,12 @@ Most weather cards are made for four seasons. In the tropics the questions are d
   </tr>
   <tr>
     <td colspan="3" align="center">
+      <img src="https://raw.githubusercontent.com/mb26-dev/ha-tropical-weather/main/images/run-work-outside.png" alt="Day planner with the run / work outside tile" width="70%"><br>
+      <sub><b>Run / work outside</b> – WBGT in the sun right now and the next window below your limit (new in 1.10.0).</sub>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="3" align="center">
       <img src="https://raw.githubusercontent.com/mb26-dev/ha-tropical-weather/main/images/storm.jpg" alt="Thunderstorm approaching banner" width="70%"><br>
       <sub><b>Thunderstorm tracking</b> – the card follows the strikes and tells you when the storm will be overhead.</sub>
     </td>
@@ -71,6 +77,7 @@ Most weather cards are made for four seasons. In the tropics the questions are d
 - **Mosquitoes** – Aedes (dengue) biting risk for the current hour: breeding conditions from temperature, humidity and rain, combined with the time of day (peaks after sunrise and before sunset), heat, wind and rain. Shows the next peak biting window. With the `breeding` option the breeding pressure comes from rain actually measured over the last 14 days instead of the forecast. Optionally the real dengue situation in your region from [Mosquito Watch](https://github.com/mb26-dev/ha-mosquito-watch): weekly national surveillance data for Thailand, Brazil, Malaysia, Singapore and the United States, and monthly data for 85 countries worldwide.
 - **Beach time** (opt-in) – the next window for the beach: daylight, dry, no thunder, UV and waves below your limits and not near low tide. Shows the current wave height and whether the tide is rising or falling.
 - **Flood risk** (opt-in, new in 1.9.0) – heavy rain and flood risk from the rain your gauge measured in the last 24 and 72 hours plus the forecast for the next 6 hours: *Ground saturated · 48 mm in 24 h · +20 mm next 6 h*. Levels follow common tropical daily rainfall classes (heavy from 35 mm, very heavy from 90 mm in 24 h). Without a rain gauge the tile shows the forecast part and says so.
+- **Run / work outside** (opt-in, new in 1.10.0) – the Wet Bulb Globe Temperature (WBGT) in the sun for every forecast hour, from air temperature, humidity, sunlight and wind (Liljegren model, the method behind most heat-stress services). Shows the current WBGT with a risk level for training and outdoor work and the next dry window without thunder below your limit, today or tomorrow: *27.4° · Caution · WBGT < 28°C: Tomorrow 06–09*.
 - **Rain in the next hour** – with a minute-by-minute forecast (e.g. Pirate Weather minutely) the rain banner says when rain starts and how long it lasts, or when it stops: *Rain from approx. 15:40 · approx. 25 min*.
 
 **Official warnings**
@@ -173,6 +180,7 @@ beach: true                                  # beach time tile
 waves: sensor.current_wave_height            # wave height in m
 nowcast: sensor.pirate_weather_nowcast       # minute-by-minute rain, see below
 flood: true                                  # flood risk tile (uses rain_rate)
+activity: true                               # run / work outside tile (WBGT)
 alerts:                       # official warnings banner
   - auto                      # every CAP alert sensor
   - event.latest_alerts_from_thai_meteorological_department_tmd
@@ -220,6 +228,8 @@ radar_card:
 | `flood` | `false` | Shows the *Flood risk* tile: rain measured by `rain_rate` in the last 24 h and 72 h plus the forecast rain of the next 6 h (per hour the median of all `sources` with `rain_consensus`). See [Flood risk](#flood-risk). |
 | `flood_heavy_mm` | `35` | Rain in mm within 24 h from which it counts as *heavy rain*. |
 | `flood_very_heavy_mm` | `90` | Rain in mm within 24 h from which it counts as *very heavy rain*. 72 h of measured rain above this value counts as saturated ground. |
+| `activity` | `false` | Shows the *Run / work outside* tile: WBGT in the sun now and the next window below `activity_max_wbgt` (dry, no thunder, 05–21 h). See [Run / work outside (WBGT)](#run--work-outside-wbgt). |
+| `activity_max_wbgt` | `28` | WBGT limit in °C for the window. 28 °C is the ISO 7243 reference value for acclimatised people at moderate work; use 26 for hard training or when not used to the heat. |
 | `alerts` | – | Warning entities for the banner. `auto` adds every CAP alert sensor (an entity with `severity` and `geocodes` or `identifier`). Also accepts event entities (feedreader), Meteoalarm and plain sensors whose state is the warning. |
 | `alert_areas` | – | Only show warnings whose `geocodes` or area description contain one of these codes or names (e.g. `TH-10`, `Bangkok`). Warnings without area information are always shown. |
 | `alert_min_severity` | `minor` | Lowest severity shown: `minor`, `moderate`, `severe` or `extreme`. Warnings without a severity count as `minor`. |
@@ -400,6 +410,31 @@ The tile adds up the rain your gauge measured from Home Assistant's long-term st
 
 The default thresholds are the daily rainfall classes of the Thai Meteorological Department (TMD): *heavy rain* 35.1–90.0 mm and *very heavy rain* 90.1 mm or more in 24 h. Other weather services use other limits – the India Meteorological Department (IMD), for example, counts 64.5 mm as heavy and 115.6 mm as very heavy – so set them to your national classes or to what floods your street. When fewer than 24 or 72 hours are recorded, the tile says how many hours it covers (*12 mm in 5 h*). While the gauge is unavailable the tile uses the forecast only and shows *Rain gauge offline*, because the missing hours would look dry. Without `rain_rate` it shows the forecast part with *No rain gauge · forecast only*. It is a guide for your own place, not an official flood warning.
 
+### Run / work outside (WBGT)
+
+```yaml
+activity: true
+# activity_max_wbgt: 28   # °C
+```
+
+The *Wet Bulb Globe Temperature* combines everything that makes heat dangerous for a working body – air temperature, humidity, sunshine and wind – into one number. Sport and labour guidelines are written in WBGT, not in air temperature or feels-like.
+
+The card computes it for every forecast hour with the model of Liljegren et al. (2008), *Modeling the wet bulb globe temperature using standard meteorological measurements* (J. Occup. Environ. Hyg. 5:645–655), as implemented in the R package [HeatStress](https://github.com/anacv/HeatStress) (`wbgt.Liljegren`):
+
+- **WBGT = 0.7 × T<sub>nwb</sub> + 0.2 × T<sub>g</sub> + 0.1 × T<sub>a</sub>** – natural wet bulb, black globe (50 mm) and air temperature.
+- Globe and wet bulb come from their heat balances (radiation from sky, ground and sun, convection, evaporation), solved numerically.
+- Inputs per hour: temperature and humidity (or dew point) of the forecast, wind speed converted from 10 m to 2 m, and the sunlight of the hour from the sun position and the forecast cloud cover (the same model the card uses for asphalt). The current hour uses your own `temperature`, `humidity` and `solar_radiation` sensors when they are set. Units of the weather entity (°F, mph, …) are converted.
+- The calculation reproduces the reference data of the HeatStress package to within 0.001 °C.
+
+| WBGT | Level | Meaning (ACSM, ISO 7243) |
+|---|---|---|
+| below 26 °C | **Low risk** | normal training and work |
+| 26–28 °C | **Caution** | more breaks and drinks, watch people not used to the heat |
+| 28–30 °C | **High risk** | limit intense training, longer rest periods |
+| 30 °C and above | **Cancel hard training** | stop strenuous exercise, only light activity with long breaks |
+
+Levels after the ACSM position stand on exertional heat illness (Armstrong et al. 2007) and the ISO 7243 reference values. The window below the limit only counts dry hours (fewer than 30 % of the models expect rain), without thunder, between 05:00 and 21:59. The values are model estimates for full sun; in shade the WBGT is lower. It does not replace medical advice or a measured WBGT on site. With an imperial unit system the tile shows °F.
+
 ### Photorealistic pack
 
 The card ships with animated vector icons. A photorealistic icon and sky pack is included in `dist/photoreal`. Copy that folder to `/config/www/tropical-weather/photoreal` and set:
@@ -417,6 +452,7 @@ Codes: `en de th vi id ms fil km lo my zh-Hans zh-Hant ja ko hi bn ne si ta`. Co
 ## How the estimates work
 
 - **Asphalt temperature**: air temperature + 0.033 × solar radiation, reduced by wind. Close to measured dark asphalt in full sun; it is a guide, not a measurement.
+- **WBGT**: Liljegren model, see [Run / work outside (WBGT)](#run--work-outside-wbgt).
 - **Solar radiation** (when no sensor is set): sun elevation from your coordinates, a clear-sky model (Haurwitz) and the forecast cloud cover (Kasten–Czeplak).
 - **Storm approach**: a linear fit of the strike distances of the last 40 minutes. At least three strikes over six minutes are needed.
 - **Laundry**: daylight hours (sun above 12°) without rain and below 92 % humidity. The current hour uses your own `humidity` sensor. Drying time depends on humidity: about 1.5 h below 65 %, 2.5 h below 80 %, otherwise 4 h. ✓ = enough time, ≈ = short window or rain close, ✗ = raining, dark or too humid.

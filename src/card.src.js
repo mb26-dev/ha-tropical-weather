@@ -4,7 +4,7 @@
  * A weather card built for the tropics: monsoon, heat, cyclones, thunderstorms,
  * tides and what the weather means for your day. MIT License.
  */
-const TWC_VERSION = "1.9.0";
+const TWC_VERSION = "1.10.0";
 
 /*__I18N__*/
 let LANG = "en";
@@ -83,6 +83,91 @@ function heatIndex(tC, rh) {
   }
   return (hi - 32) * 5 / 9;
 }
+// ---------- WBGT (wet bulb globe temperature) in the sun ----------
+// Liljegren et al. (2008), "Modeling the wet bulb globe temperature using standard meteorological
+// measurements", J. Occup. Environ. Hyg. 5(10):645-655, as implemented in the R package HeatStress
+// (Casanueva et al. 2019, function wbgt.Liljegren, github.com/anacv/HeatStress):
+//   WBGT = 0.7 Tnwb + 0.2 Tg + 0.1 Ta
+//   Tg   (black globe, 50 mm): energy balance of radiation (sky, ground, direct and diffuse sun) and
+//         convection around a sphere, solved for the globe temperature
+//   Tnwb (natural wet bulb, 7 mm wick): evaporation against convection and radiation on a cylinder
+// The balances are solved by bisection (both sides fall monotonically with the temperature).
+// Inputs: Ta in °C, rh in %, wind in m/s at 2 m, solar global horizontal irradiance in W/m2,
+// elev = sun elevation in degrees, pHpa = air pressure. fdir = direct share of the sunlight; when not
+// given it follows Liljegren's clearness index formula exp(3 - 1.34 s - 1.65 / s).
+const WB_SIGMA = 5.6696e-8, WB_CP = 1003.5, WB_RAIR = 8314.34 / 28.97, WB_RATIO = WB_CP * 28.97 / 18.015, WB_PR = WB_CP / (WB_CP + 1.25 * WB_RAIR);
+const wbEsat = (tk) => 1.004 * 6.1121 * Math.exp(17.502 * (tk - 273.15) / (tk - 32.18));
+const wbVisc = (tk) => 0.0000026693 * Math.sqrt(28.97 * tk) / (3.617 * 3.617 * ((tk / 97 - 2.9) / 0.4 * -0.034 + 1.048));
+const wbCond = (tk) => (WB_CP + 1.25 * WB_RAIR) * wbVisc(tk);
+const wbDiff = (tk, p) => 0.000364 * Math.pow(tk / Math.sqrt(132 * 647.3), 2.334) * Math.pow(36.4 * 218, 1 / 3) * Math.pow(132 * 647.3, 5 / 12) * Math.sqrt(1 / 28.97 + 1 / 18.015) / (p / 1013.25) * 0.0001;
+function wbRoot(f, lo, hi) {
+  // root of f(x) = x with f falling: g(x) = f(x) - x changes sign once
+  let glo = f(lo) - lo, ghi = f(hi) - hi;
+  if (!Number.isFinite(glo) || !Number.isFinite(ghi)) return null;
+  if (glo <= 0) return lo;
+  if (ghi >= 0) return hi;
+  for (let i = 0; i < 60 && hi - lo > 1e-5; i++) { const m = (lo + hi) / 2, g = f(m) - m; if (g > 0) lo = m; else hi = m; }
+  return (lo + hi) / 2;
+}
+function wbgtSun(ta, rh, wind, solar, elev, pHpa, fdir) {
+  if (![ta, rh].every(Number.isFinite)) return null;
+  const P = Number.isFinite(pHpa) && pHpa > 500 && pHpa < 1100 ? pHpa : 1010;
+  const RH = clamp(rh, 1, 100) / 100, Tair = ta + 273.15;
+  const u = Math.max(Number.isFinite(wind) ? wind : 0, 0.1);
+  let S = Math.max(Number.isFinite(solar) ? solar : 0, 0);
+  let z = (90 - (Number.isFinite(elev) ? elev : -90)) * Math.PI / 180;
+  if (z <= 0) z = 1e-10;
+  if (S > 0 && z > 1.57) z = 1.57;
+  if (S > 15 && z > 1.54) z = 1.54;
+  if (S > 900 && z > 1.52) z = 1.52;
+  if (S < 10 && z >= 1.57) S = 0;
+  const cza = Math.cos(z);
+  if (!Number.isFinite(fdir)) {
+    const s = Math.min(0.85, S / (1367 * Math.max(cza, 0.01)));
+    fdir = s > 0 ? clamp(Math.exp(3 - 1.34 * s - 1.65 / s), 0, 0.9) : 0;
+  }
+  const eair = RH * wbEsat(Tair), emisAtm = 0.575 * Math.pow(eair, 0.143), Tsfc = Tair, ALB_SFC = 0.4;
+  const rho = (tk) => P * 100 / (WB_RAIR * tk);
+  // globe: emissivity 0.95, albedo 0.05, diameter 0.05 m
+  const fg = (tg) => {
+    const tr = 0.5 * (tg + Tair), Re = u * rho(tr) * 0.05 / wbVisc(tr);
+    const h = (2 + 0.6 * Math.sqrt(Re) * Math.pow(WB_PR, 0.3333)) * wbCond(tr) / 0.05;
+    const v = 0.5 * (emisAtm * Tair ** 4 + 0.999 * Tsfc ** 4) - h / (0.95 * WB_SIGMA) * (tg - Tair) + S / (2 * 0.95 * WB_SIGMA) * (1 - 0.05) * (fdir * (1 / (2 * cza) - 1) + 1 + ALB_SFC);
+    return v > 0 ? Math.pow(v, 0.25) : 0;
+  };
+  // wick: emissivity 0.95, albedo 0.4, diameter 7 mm, length 25.4 mm
+  const dw = 0.007, lw = 0.0254, Sc0 = wbVisc(Tair);
+  const fw = (tw) => {
+    const tr = 0.5 * (tw + Tair);
+    const Fatm = WB_SIGMA * 0.95 * (0.5 * (emisAtm * Tair ** 4 + 0.999 * Tsfc ** 4) - tw ** 4) + (1 - 0.4) * S * ((1 - fdir) * (1 + 0.25 * dw / lw) + (Math.tan(z) / 3.1416 + 0.25 * dw / lw) * fdir + ALB_SFC);
+    const Sc = Sc0 / (rho(Tair) * wbDiff(tr, P));
+    const Re = u * rho(tw) * dw / wbVisc(tw);
+    const h = 0.281 * Math.pow(Re, 0.6) * Math.pow(WB_PR, 0.44) * wbCond(tw) / dw;
+    const ew = wbEsat(tw), evap = (313.15 - tw) / 30 * -71100 + 2407300;
+    return Tair - evap / WB_RATIO * (ew - eair) / (P - ew) * Math.pow(WB_PR / Sc, 0.56) + Fatm / h;
+  };
+  const tg = wbRoot(fg, Tair - 10, Tair + 60);
+  const td = Tair - 40;
+  const tw = wbRoot(fw, td, Tair + 10);
+  if (tg === null || tw === null) return null;
+  const Tg = tg - 273.15, Tnwb = tw - 273.15;
+  return { wbgt: 0.7 * Tnwb + 0.2 * Tg + 0.1 * ta, tg: Tg, tnwb: Tnwb };
+}
+// forecast wind is given for 10 m, the WBGT model wants 2 m: power law with the neutral exponent 0.15 (Liljegren)
+const wind2m = (u10) => (Number.isFinite(u10) ? u10 * Math.pow(0.2, 0.15) : null);
+// WBGT risk bands (°C) for training and work in the sun, after ACSM (Armstrong et al. 2007, Med Sci Sports Exerc
+// 39(3):556-572) and ISO 7243 (reference value 28 °C for acclimatised people at moderate work)
+const WBGT_BANDS = [[26, "wb_low", "#4caf50"], [28, "wb_caution", "#ffc107"], [30, "wb_high", "#ff9800"], [Infinity, "wb_extreme", "#f44336"]];
+function wbgtBand(v) { return v === null || !Number.isFinite(v) ? null : WBGT_BANDS.find((b) => v < b[0]); }
+// unit helpers: everything the models compute with is °C, m/s, mm
+function toC(v, unit) { if (v === null || !Number.isFinite(v)) return null; const u = String(unit || ""); return /F/.test(u) ? (v - 32) * 5 / 9 : /^K$/.test(u.trim()) ? v - 273.15 : v; }
+function toMs(v, unit) {
+  if (v === null || !Number.isFinite(v)) return null;
+  const u = String(unit || "km/h").toLowerCase().replace(/\s/g, "");
+  return u === "m/s" ? v : u === "mph" ? v * 0.44704 : u === "kn" || u === "kt" || u === "knots" ? v * 0.514444 : u === "ft/s" ? v * 0.3048 : v / 3.6;
+}
+function rhFromDew(ta, td) { return Number.isFinite(ta) && Number.isFinite(td) ? clamp(100 * Math.exp(17.625 * td / (243.04 + td) - 17.625 * ta / (243.04 + ta)), 1, 100) : null; }
+
 // Heat stress bands adapted to the local climate: what is "extreme caution" in Europe is a normal day in the tropics.
 // zone: "tropical" (|lat| < 23.5), "subtropical" (< 35), "temperate"; overridable with climate: in the card config
 const HEAT_BANDS = {
@@ -251,6 +336,8 @@ const TWC_DEFAULTS = {
   flood: false,
   flood_heavy_mm: 35,
   flood_very_heavy_mm: 90,
+  activity: false,
+  activity_max_wbgt: 28,
 };
 
 class TropicalWeatherCard extends HTMLElement {
@@ -297,7 +384,7 @@ class TropicalWeatherCard extends HTMLElement {
     if (ap) this._config.asset_path = String(ap).replace(/\/+$/, "");
     this.toggleAttribute("noglow", this._config.glow === false);
     if (this._config.best_max_feels != null) { const v = num(this._config.best_max_feels); if (v === null) throw new Error("best_max_feels: use a number"); this._config.best_max_feels = v; }
-    for (const k of ["beach_max_wave", "beach_max_uv", "best_max_uv", "flood_heavy_mm", "flood_very_heavy_mm"]) { const v = num(this._config[k]); if (v === null || v <= 0) throw new Error(`${k}: use a positive number`); this._config[k] = v; }
+    for (const k of ["beach_max_wave", "beach_max_uv", "best_max_uv", "flood_heavy_mm", "flood_very_heavy_mm", "activity_max_wbgt"]) { const v = num(this._config[k]); if (v === null || v <= 0) throw new Error(`${k}: use a positive number`); this._config[k] = v; }
     if (this._config.flood_very_heavy_mm <= this._config.flood_heavy_mm) throw new Error("flood_very_heavy_mm: must be above flood_heavy_mm");
     this._lastKey = "";
   }
@@ -377,12 +464,14 @@ class TropicalWeatherCard extends HTMLElement {
     const v = st ? num(st.state) : null;
     if (v === null) return null;
     const unit = String(st.attributes.unit_of_measurement || "");
-    if (/\/\s*h$|\/h$|per hour/i.test(unit) || st.attributes.device_class === "precipitation_intensity") return Math.max(v, 0);
+    // gauges reporting in inches (in, in/h) are converted to mm
+    const k = /^\s*in\b/i.test(unit) ? 25.4 : /^\s*cm\b/i.test(unit) ? 10 : 1;
+    if (/\/\s*h$|\/h$|per hour/i.test(unit) || st.attributes.device_class === "precipitation_intensity") return Math.max(v * k, 0);
     const pts = this._history(id, 15);
     if (!pts) return null;
     const first = pts.length ? pts[0].v : v;
     const rise = v >= first ? v - first : v; // a daily total that reset in between
-    return Math.max(rise, 0) * 4;
+    return Math.max(rise, 0) * 4 * k;
   }
 
   // sky from an outdoor light sensor: the 10-minute mean against the clear-sky illuminance for the
@@ -803,7 +892,61 @@ class TropicalWeatherCard extends HTMLElement {
     // 6) flood risk (opt-in): measured rain of the last 24 / 72 h plus the forecast for the next 6 h
     if (this._config.flood) tiles.push(this._floodTile());
 
-    return `<div class="tiles ins-row${tiles.length === 5 ? " five" : tiles.length === 6 ? " six" : ""}">${tiles.join("")}</div>`;
+    // 7) run / work outside (opt-in): WBGT in the sun now and the next window below the limit
+    if (this._config.activity) tiles.push(this._activityTile(h, rows, dayKey, today, cap));
+
+    const cls = ["", "", "", "", "", " five", " six", " seven", " eight"][tiles.length] || "";
+    return `<div class="tiles ins-row${cls}">${tiles.join("")}</div>`;
+  }
+
+  // ---------- run / work outside: WBGT ----------
+  // WBGT for every forecast hour (Liljegren, see wbgtSun): air temperature, humidity (or dew point), wind
+  // (10 m -> 2 m) and the modelled sunlight of the hour (clear-sky irradiance reduced by the cloud cover).
+  // The current hour uses your own sensors where they are set (temperature, humidity, solar_radiation).
+  _wbgtHours(h) {
+    const a = this._state(this._activeWeather()).attributes, { lat, lon } = this._geo();
+    const tu = a.temperature_unit, wu = a.wind_speed_unit;
+    const p = /hpa|mbar/i.test(String(a.pressure_unit || "hPa")) ? num(a.pressure) : null;
+    const now = Date.now();
+    const st = this._state(this._config.temperature);
+    const tSens = st ? toC(num(st.state), st.attributes.unit_of_measurement) : null;
+    const rhSens = this._num(this._config.humidity);
+    const gSens = this._num(this._config.solar_radiation);
+    return h.map((x) => {
+      const t = Date.parse(x.datetime), cur = t <= now && now < t + 3600000;
+      const mid = cur ? now : t + 1800000, elev = sunElevation(mid, lat, lon);
+      let ta = toC(num(x.temperature), tu);
+      let rh = num(x.humidity) ?? rhFromDew(ta, toC(num(x.dew_point), tu));
+      let g = irradiance(elev, num(x.cloud_coverage));
+      if (cur) { if (tSens !== null) ta = tSens; if (rhSens !== null && rhSens > 0 && rhSens <= 100) rh = rhSens; if (gSens !== null && gSens >= 0 && gSens < 1500) g = gSens; }
+      if (rh === null && ta !== null) rh = rhFromDew(ta, toC(num(a.dew_point), tu));
+      const r = ta === null || rh === null ? null : wbgtSun(ta, rh, wind2m(toMs(num(x.wind_speed), wu)), g, elev, p);
+      return { t, cur, wbgt: r ? r.wbgt : null };
+    });
+  }
+
+  _activityTile(h, rows, dayKey, today, cap) {
+    const lim = this._config.activity_max_wbgt, now = Date.now();
+    const wb = this._wbgtHours(h);
+    const cur = wb.find((r) => r.cur) || wb[0];
+    const v = cur ? cur.wbgt : null;
+    const band = wbgtBand(v);
+    const fUnit = /F/.test(String((this._hass.config && this._hass.config.unit_system && this._hass.config.unit_system.temperature) || ""));
+    const show = (c) => (fUnit ? c * 9 / 5 + 32 : c).toFixed(fUnit ? 0 : 1) + "°";
+    const limTxt = fUnit ? Math.round(lim * 9 / 5 + 32) + "°F" : lim + "°C";
+    // window: WBGT below the limit, dry (fewer than 30 % of the models expect rain), no thunder, 05-21 h local
+    const good = rows.filter((r, i) => {
+      const w = wb[i] && wb[i].wbgt, lh = this._localHour(r.t);
+      return r.t + 3600000 > now && w !== null && w < lim && r.pp < 30 && !r.storm && lh >= 5 && lh <= 21;
+    });
+    const wins = [];
+    for (const r of good) { const w = wins[wins.length - 1]; if (w && r.t - w.end <= 3600000) w.end = r.t; else wins.push({ start: r.t, end: r.t }); }
+    const w1 = wins[0];
+    const span = (w) => `${w.start <= now ? T("now") : this._hh(w.start)}–${this._hh(w.end + 3600000)}`;
+    const win = w1 ? `${cap(dayKey(w1.start) === today ? T("today") : T("tomorrow"))} ${span(w1)}` : T("none_today");
+    const sub = band ? T(band[1]) : "&nbsp;";
+    const tip = ` title="${esc(T("wb_under", { w: limTxt }))}"`;
+    return `<div class="tile ins act"${tip}><span class="tl">${T("activity")}</span><img class="tic" src="${TILE_ICONS.activity || TILE_ICONS.best}" alt=""><b class="sm" style="color:${band ? band[2] : "#888"}">${v === null ? "–" : show(v)}</b><span class="ts">${sub}</span><span class="ts dgl">${T("wb_under", { w: limTxt })}: ${win}</span></div>`;
   }
 
   // ---------- heavy rain / flood risk ----------
@@ -1567,7 +1710,7 @@ class TropicalWeatherCard extends HTMLElement {
 TropicalWeatherCard.styles = `
   :host { --gold: #d4af37; }
   ha-card { display: block; overflow: hidden; background: #141416; color: #e8e8ea; border-radius: 12px; border: none;
-    box-shadow: 0px 0px 15px 3px rgba(255, 215, 0, 0.8); font-family: var(--paper-font-body1_-_font-family, Roboto, sans-serif); }
+    box-shadow: 0 10px 28px -12px rgba(212, 175, 55, 0.5), 0 0 16px 0 rgba(212, 175, 55, 0.22); font-family: var(--paper-font-body1_-_font-family, Roboto, sans-serif); }
   :host([noglow]) ha-card { box-shadow: var(--ha-card-box-shadow, none); }
   .hero { position: relative; height: 244px; }
   .skyhost, .sky { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -1657,13 +1800,16 @@ TropicalWeatherCard.styles = `
   .ins-row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .ins-row.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .ins-row.six { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ins-row.seven, .ins-row.eight { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ins-row.seven .tile:last-child { grid-column: span 2; }
   .rain b.nc { font-weight: 600; }
   .tile.ins { position: relative; }
   .tile.ins .tl { padding-right: 44px; }
   .tile.ins .tic { position: absolute; top: 5px; right: 5px; width: 44px; height: 44px; pointer-events: none; filter: drop-shadow(0 1px 3px rgba(0,0,0,.5)); }
   .tile b.sm { font-size: 17px; }
   @container (max-width: 660px) { .ins-row.five { grid-template-columns: repeat(3, minmax(0, 1fr)); } .ins-row.five .tile:last-child { grid-column: span 2; } }
-  @container (max-width: 520px) { .ins-row, .ins-row.five, .ins-row.six { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @container (max-width: 660px) { .ins-row.seven, .ins-row.eight { grid-template-columns: repeat(3, minmax(0, 1fr)); } .ins-row.seven .tile:last-child { grid-column: span 3; } .ins-row.eight .tile:last-child { grid-column: span 2; } }
+  @container (max-width: 520px) { .ins-row, .ins-row.five, .ins-row.six, .ins-row.seven, .ins-row.eight { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ins-row.seven .tile:last-child { grid-column: span 2; } .ins-row.eight .tile:last-child { grid-column: auto; } }
   .content > :first-child { margin-top: -18px; position: relative; z-index: 2; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); background-color: rgba(20,24,32,.72); }
   .rng { display: flex; align-items: center; gap: 6px; justify-content: flex-end; font-size: 12px; margin-top: 3px; }
   .rng span { opacity: .8; }
@@ -1884,6 +2030,8 @@ class TropicalWeatherCardEditor extends HTMLElement {
         bool("flood"),
         num("flood_heavy_mm", { min: 1, step: 1, unit_of_measurement: "mm" }),
         num("flood_very_heavy_mm", { min: 1, step: 1, unit_of_measurement: "mm" }),
+        bool("activity"),
+        num("activity_max_wbgt", { min: 20, max: 35, step: 0.5, unit_of_measurement: "°C" }),
       ]),
       sec("sec_sea", "mdi:waves", [
         this._entity("sea_temperature", ED_SENSOR),
@@ -1965,7 +2113,7 @@ class TropicalWeatherCardEditor extends HTMLElement {
 
 const ED_FIELDS = ["weather", "name", "sources", "sun", "language", "climate",
   "temperature", "humidity", "pressure", "pressure_trend", "elevation", "pressure_offset", "solar_radiation", "rain_rate", "illuminance", "illuminance_factor", "illuminance_max", "observed_condition", "wind_gust",
-  "insights", "best_max_feels", "best_max_uv", "breeding", "dengue", "beach", "waves", "beach_max_wave", "beach_max_uv", "nowcast", "flood", "flood_heavy_mm", "flood_very_heavy_mm",
+  "insights", "best_max_feels", "best_max_uv", "breeding", "dengue", "beach", "waves", "beach_max_wave", "beach_max_uv", "nowcast", "flood", "flood_heavy_mm", "flood_very_heavy_mm", "activity", "activity_max_wbgt",
   "sea_temperature", "tide", "lightning_distance", "lightning_counter", "lightning_azimuth", "lightning_alert_km", "cyclone", "cyclone_alert_km",
   "alert_areas", "alert_min_severity", "alert_max_age",
   "show_week", "show_hours", "show_hours_compact", "asset_path", "tropical_mode", "rain_consensus", "glow"];
