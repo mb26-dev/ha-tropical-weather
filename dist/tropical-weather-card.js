@@ -482,7 +482,7 @@ function heatIndex(tC, rh) {
 // The balances are solved by bisection (both sides fall monotonically with the temperature).
 // Inputs: Ta in °C, rh in %, wind in m/s at 2 m, solar global horizontal irradiance in W/m2,
 // elev = sun elevation in degrees, pHpa = air pressure. fdir = direct share of the sunlight; when not
-// given it follows Liljegren's clearness index formula exp(3 - 1.34 s - 1.65 / s).
+// given, the sunlight is limited and split as in Liljegren's code (clearness index s, exp(3 - 1.34 s - 1.65 / s)).
 const WB_SIGMA = 5.6696e-8, WB_CP = 1003.5, WB_RAIR = 8314.34 / 28.97, WB_RATIO = WB_CP * 28.97 / 18.015, WB_PR = WB_CP / (WB_CP + 1.25 * WB_RAIR);
 const wbEsat = (tk) => 1.004 * 6.1121 * Math.exp(17.502 * (tk - 273.15) / (tk - 32.18));
 const wbVisc = (tk) => 0.0000026693 * Math.sqrt(28.97 * tk) / (3.617 * 3.617 * ((tk / 97 - 2.9) / 0.4 * -0.034 + 1.048));
@@ -503,17 +503,22 @@ function wbgtSun(ta, rh, wind, solar, elev, pHpa, fdir) {
   const RH = clamp(rh, 1, 100) / 100, Tair = ta + 273.15;
   const u = Math.max(Number.isFinite(wind) ? wind : 0, 0.1);
   let S = Math.max(Number.isFinite(solar) ? solar : 0, 0);
-  let z = (90 - (Number.isFinite(elev) ? elev : -90)) * Math.PI / 180;
+  const e0 = Number.isFinite(elev) ? elev : -90;
+  if (!Number.isFinite(fdir)) {
+    // Liljegren: sunlight limited to 85 % of the top-of-atmosphere value (none with the sun below the
+    // horizon, e.g. an hourly mean that still carries the last sun), direct share from the clearness index
+    const toa = 1367 * Math.max(0, Math.sin(e0 * Math.PI / 180));
+    const s = toa > 0 ? Math.min(S / toa, 0.85) : 0;
+    S = s * toa;
+    fdir = s > 0 ? clamp(Math.exp(3 - 1.34 * s - 1.65 / s), 0, 0.9) : 0;
+  }
+  let z = (90 - e0) * Math.PI / 180;
   if (z <= 0) z = 1e-10;
   if (S > 0 && z > 1.57) z = 1.57;
   if (S > 15 && z > 1.54) z = 1.54;
   if (S > 900 && z > 1.52) z = 1.52;
   if (S < 10 && z >= 1.57) S = 0;
   const cza = Math.cos(z);
-  if (!Number.isFinite(fdir)) {
-    const s = Math.min(0.85, S / (1367 * Math.max(cza, 0.01)));
-    fdir = s > 0 ? clamp(Math.exp(3 - 1.34 * s - 1.65 / s), 0, 0.9) : 0;
-  }
   const eair = RH * wbEsat(Tair), emisAtm = 0.575 * Math.pow(eair, 0.143), Tsfc = Tair, ALB_SFC = 0.4;
   const rho = (tk) => P * 100 / (WB_RAIR * tk);
   // globe: emissivity 0.95, albedo 0.05, diameter 0.05 m
