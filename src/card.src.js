@@ -164,13 +164,60 @@ const wind2m = (u10) => (Number.isFinite(u10) ? u10 * Math.pow(0.2, 0.15) : null
 // 39(3):556-572) and ISO 7243 (reference value 28 °C for acclimatised people at moderate work)
 const WBGT_BANDS = [[26, "wb_low", "#4caf50"], [28, "wb_caution", "#ffc107"], [30, "wb_high", "#ff9800"], [Infinity, "wb_extreme", "#f44336"]];
 function wbgtBand(v) { return v === null || !Number.isFinite(v) ? null : WBGT_BANDS.find((b) => v < b[0]); }
-// unit helpers: everything the models compute with is °C, m/s, mm
-function toC(v, unit) { if (v === null || !Number.isFinite(v)) return null; const u = String(unit || ""); return /F/.test(u) ? (v - 32) * 5 / 9 : /^K$/.test(u.trim()) ? v - 273.15 : v; }
-function toMs(v, unit) {
-  if (v === null || !Number.isFinite(v)) return null;
-  const u = String(unit || "km/h").toLowerCase().replace(/\s/g, "");
-  return u === "m/s" ? v : u === "mph" ? v * 0.44704 : u === "kn" || u === "kt" || u === "knots" ? v * 0.514444 : u === "ft/s" ? v * 0.3048 : v / 3.6;
+// ---------- units ----------
+// Everything the card computes with is metric: °C, km/h, hPa, mm (rain rates mm/h), km, m.
+// Values are converted on the way in from the unit the entity reports (unit_of_measurement, or the
+// temperature_unit / wind_speed_unit / pressure_unit / precipitation_unit of a weather entity) and on
+// the way out into the units the user picked (option units, default: the units of the weather entity).
+const unitKey = (u) => String(u == null ? "" : u).trim().toLowerCase().replace(/\s+/g, "").replace("℉", "°f").replace("℃", "°c");
+const UNIT_IN = {
+  temp: (v, u) => (/f$/.test(u) ? (v - 32) * 5 / 9 : u === "k" ? v - 273.15 : v),
+  speed: (v, u) => v * ({ "m/s": 3.6, mph: 1.609344, kn: 1.852, kt: 1.852, knots: 1.852, "ft/s": 1.09728, "km/h": 1, kmh: 1, kph: 1 }[u] ?? 1),
+  press: (v, u) => v * ({ inhg: 33.8639, mmhg: 1.333224, psi: 68.94757, kpa: 10, pa: 0.01, cbar: 10, mbar: 1, hpa: 1 }[u] ?? 1),
+  // rain amounts and rain rates: in, in/h, in/d, cm ... -> mm, mm/h
+  rain: (v, u) => v * (/^in/.test(u) ? 25.4 : /^cm/.test(u) ? 10 : 1),
+  dist: (v, u) => v * ({ mi: 1.609344, nmi: 1.852, m: 0.001, ft: 0.0003048, yd: 0.0009144, km: 1 }[u] ?? 1),
+  height: (v, u) => v * ({ ft: 0.3048, in: 0.0254, cm: 0.01, mm: 0.001, yd: 0.9144, m: 1 }[u] ?? 1),
+};
+// value in the given unit -> metric; unknown units are taken as metric
+function toMetric(kind, v, unit) {
+  const n = typeof v === "number" ? v : num(v);
+  if (n === null || !Number.isFinite(n)) return null;
+  return UNIT_IN[kind] ? UNIT_IN[kind](n, unitKey(unit)) : n;
 }
+// metric -> display unit
+const UNIT_OUT = {
+  temp: { "°F": (v) => v * 9 / 5 + 32 },
+  speed: { mph: (v) => v / 1.609344, "m/s": (v) => v / 3.6, kn: (v) => v / 1.852 },
+  press: { inHg: (v) => v / 33.8639, mmHg: (v) => v / 1.333224 },
+  rain: { in: (v) => v / 25.4 },
+  dist: { mi: (v) => v / 1.609344 },
+  height: { ft: (v) => v / 0.3048 },
+};
+// decimals per display unit: [plain value, rain rate / small difference]
+const UNIT_DEC = { "°C": 0, "°F": 0, "km/h": 0, mph: 0, "m/s": 1, kn: 0, hPa: 0, mbar: 0, inHg: 2, mmHg: 0, mm: 1, in: 2, km: 0, mi: 0, m: 1, ft: 1 };
+// weather entity attributes and forecast fields with the unit attribute they follow
+const WX_FIELDS = { temperature: ["temp", "temperature_unit"], templow: ["temp", "temperature_unit"], apparent_temperature: ["temp", "temperature_unit"], dew_point: ["temp", "temperature_unit"],
+  wind_speed: ["speed", "wind_speed_unit"], wind_gust_speed: ["speed", "wind_speed_unit"], pressure: ["press", "pressure_unit"], precipitation: ["rain", "precipitation_unit"], visibility: ["dist", "visibility_unit"] };
+// a copy of a weather entity's attributes or of a forecast entry in metric units (units = the entity's attributes)
+function wxMetric(obj, units) {
+  if (!obj || typeof obj !== "object") return obj;
+  const out = Object.assign({}, obj);
+  for (const k in WX_FIELDS) {
+    if (out[k] === undefined || out[k] === null) continue;
+    const [kind, ua] = WX_FIELDS[k];
+    const u = units && units[ua];
+    out[k] = u ? toMetric(kind, out[k], u) : num(out[k]);
+  }
+  return out;
+}
+// localized unit words in the translations, replaced when the user wants other units
+const UNIT_WORDS = {
+  rain: "mm|มม\\.|ມມ\\.|មម|မမ|毫米|मिमी|মিমি|मिमि|මි\\.මී\\.|மி\\.மீ\\.",
+  height: "m|ม\\.|ມ|ម|မီ|米|公尺|मी|মি|मि|මී|மீ",
+  dist: "km|กม\\.|គម|ກມ\\.|ကီလိုမီတာ|公里|किमी|কিমি|කි\\.මී\\.|கிமீ",
+};
+const toMs = (kmh) => (Number.isFinite(kmh) ? kmh / 3.6 : null);
 function rhFromDew(ta, td) { return Number.isFinite(ta) && Number.isFinite(td) ? clamp(100 * Math.exp(17.625 * td / (243.04 + td) - 17.625 * ta / (243.04 + ta)), 1, 100) : null; }
 
 // Heat stress bands adapted to the local climate: what is "extreme caution" in Europe is a normal day in the tropics.
@@ -343,6 +390,7 @@ const TWC_DEFAULTS = {
   flood_very_heavy_mm: 90,
   activity: false,
   activity_max_wbgt: 28,
+  units: "auto",
 };
 
 class TropicalWeatherCard extends HTMLElement {
@@ -359,6 +407,7 @@ class TropicalWeatherCard extends HTMLElement {
     this._daily = null;
     this._subs = [];
     this._lastKey = "";
+    this._u = { temp: "°C", speed: "km/h", press: "hPa", rain: "mm", dist: "km", height: "m" };
   }
 
   static getStubConfig(hass) {
@@ -391,6 +440,9 @@ class TropicalWeatherCard extends HTMLElement {
     if (this._config.best_max_feels != null) { const v = num(this._config.best_max_feels); if (v === null) throw new Error("best_max_feels: use a number"); this._config.best_max_feels = v; }
     for (const k of ["beach_max_wave", "beach_max_uv", "best_max_uv", "flood_heavy_mm", "flood_very_heavy_mm", "activity_max_wbgt"]) { const v = num(this._config[k]); if (v === null || v <= 0) throw new Error(`${k}: use a positive number`); this._config[k] = v; }
     if (this._config.flood_very_heavy_mm <= this._config.flood_heavy_mm) throw new Error("flood_very_heavy_mm: must be above flood_heavy_mm");
+    const um = String(this._config.units == null ? "auto" : this._config.units).toLowerCase();
+    if (!["auto", "metric", "imperial"].includes(um)) throw new Error("units: use auto, metric or imperial");
+    this._config.units = um;
     this._lastKey = "";
   }
 
@@ -430,7 +482,12 @@ class TropicalWeatherCard extends HTMLElement {
     const wid = this._activeWeather();
     this._subscribedTo = this._subKey();
     this._hourly = null; this._daily = null; this._srcHourly = {};
-    const sub = (id, type, cb) => this._hass.connection.subscribeMessage((ev) => { cb(ev.forecast || []); this._render(); },
+    // forecasts arrive in the units of their weather entity: converted to metric right away
+    const sub = (id, type, cb) => this._hass.connection.subscribeMessage((ev) => {
+      const st = this._hass.states[id], units = st && st.attributes;
+      cb((Array.isArray(ev.forecast) ? ev.forecast : []).map((x) => wxMetric(x, units)));
+      this._render();
+    },
       { type: "weather/subscribe_forecast", forecast_type: type, entity_id: id });
     this._subs.push(sub(wid, "hourly", (f) => { this._hourly = f; }).catch(() => null));
     this._subs.push(sub(wid, "daily", (f) => { this._daily = f; }).catch(() => null));
@@ -469,8 +526,8 @@ class TropicalWeatherCard extends HTMLElement {
     const v = st ? num(st.state) : null;
     if (v === null) return null;
     const unit = String(st.attributes.unit_of_measurement || "");
-    // gauges reporting in inches (in, in/h) are converted to mm
-    const k = /^\s*in\b/i.test(unit) ? 25.4 : /^\s*cm\b/i.test(unit) ? 10 : 1;
+    // gauges reporting in inches (in, in/h) or cm are converted to mm
+    const k = UNIT_IN.rain(1, unitKey(unit));
     if (/\/\s*h$|\/h$|per hour/i.test(unit) || st.attributes.device_class === "precipitation_intensity") return Math.max(v * k, 0);
     const pts = this._history(id, 15);
     if (!pts) return null;
@@ -548,7 +605,7 @@ class TropicalWeatherCard extends HTMLElement {
   // where the condition shown in the hero comes from
   _srcLine(obs) {
     if (!obs) return esc(T("src_model"));
-    if (obs.src === "gauge") return `<span class="gold">●</span> ${esc(T("src_gauge"))} · ${obs.val.toFixed(1)} mm/h`;
+    if (obs.src === "gauge") return `<span class="gold">●</span> ${esc(T("src_gauge"))} · ${this._fv("rain", obs.val, this._u.rain === "in" ? 2 : 1)} ${this._u.rain}/h`;
     if (obs.src === "light") return `<span class="gold">●</span> ${esc(T("src_light"))} · ${obs.val >= 1000 ? Math.round(obs.val / 1000) + " klx" : Math.round(obs.val) + " lx"}`;
     return `<span class="gold">●</span> ${esc(T("src_camera"))}`;
   }
@@ -601,7 +658,7 @@ class TropicalWeatherCard extends HTMLElement {
     const sc = score !== null ? Math.max(0, Math.min(5, score / 20)) : { low: 1, moderate: 3, high: 5 }[st.state];
     const col = { low: "#4caf50", moderate: "#ffc107", high: "#f44336" }[st.state];
     const r7 = num(st.attributes.rain_last_7_days), r14 = num(st.attributes.rain_8_to_14_days_ago);
-    const tip = r7 !== null && r14 !== null ? ` title="${esc((r7 + r14).toFixed(1))} mm / 14 d${score !== null ? " · " + esc(Math.round(score)) : ""}"` : "";
+    const tip = r7 !== null && r14 !== null ? ` title="${esc(this._fu("rain", r7 + r14))} / 14 d${score !== null ? " · " + esc(Math.round(score)) : ""}"` : "";
     return { sc, html: `<span class="ts dgl" style="color:${col}"${tip}>${T("breeding", { l: trusted(T("uv." + st.state)) })}</span>` };
   }
 
@@ -611,7 +668,7 @@ class TropicalWeatherCard extends HTMLElement {
     const st = this._state(this._config.waves);
     if (!st) return null;
     const a = st.attributes || {};
-    const now = num(st.state) ?? num(a.wave_height_m) ?? num(a.wave_height);
+    const now = toMetric("height", st.state, a.unit_of_measurement) ?? num(a.wave_height_m) ?? num(a.wave_height);
     const fc = Array.isArray(a.forecast) ? a.forecast.map((x) => {
       if (!x || typeof x !== "object") return null;
       const t = typeof x.time === "number" ? x.time * (x.time < 1e12 ? 1000 : 1) : Date.parse(x.time ?? x.datetime);
@@ -651,7 +708,7 @@ class TropicalWeatherCard extends HTMLElement {
     const span = (w) => `${w.start <= now ? T("now") : this._hh(w.start)}–${this._hh(w.end + 3600000)}`;
     const dayOf = (w) => cap(dayKey(w.start) === today ? T("today") : T("tomorrow"));
     const w1 = wins[0], w2 = wins[1];
-    const wNow = wv && wv.now !== null ? T("waves", { w: wv.now.toFixed(1) }) : "";
+    const wNow = wv && wv.now !== null ? this._ut("waves", { w: wv.now }, { w: "height" }) : "";
     const tNow = tide ? (tide.rising ? "▲ " + T("rising") : "▼ " + T("falling")) : "";
     const extra = [wNow, tNow].filter(Boolean).join(" · ");
     const sub = w1 ? dayOf(w1) + (w2 && dayOf(w2) === dayOf(w1) ? ` · + ${span(w2)}` : "") : T("none_today");
@@ -721,7 +778,71 @@ class TropicalWeatherCard extends HTMLElement {
     return resolveLang(want);
   }
   _state(id) { return id && this._hass.states[id] ? this._hass.states[id] : null; }
-  _attr(id, a) { const s = this._state(id); return s ? num(s.attributes[a]) : null; }
+  // attribute of an entity; temperature, wind, pressure and rain of a weather entity in metric units
+  _attr(id, a) { const s = this._state(id); return s ? num(this._wx(id)[a]) : null; }
+  _wx(id) {
+    const s = this._state(id);
+    if (!s) return {};
+    this._wxc = this._wxc || new WeakMap();
+    let r = this._wxc.get(s);
+    if (!r) { r = wxMetric(s.attributes || {}, s.attributes || {}); this._wxc.set(s, r); }
+    return r;
+  }
+  // display units: option units (auto = the units of the main weather entity, else Home Assistant's unit system)
+  _unitSet() {
+    const mode = this._config.units || "auto";
+    if (mode === "metric") return { temp: "°C", speed: "km/h", press: "hPa", rain: "mm", dist: "km", height: "m" };
+    if (mode === "imperial") return { temp: "°F", speed: "mph", press: "inHg", rain: "in", dist: "mi", height: "ft" };
+    const st = this._hass && this._state(this._activeWeather()), a = (st && st.attributes) || {};
+    const us = (this._hass && this._hass.config && this._hass.config.unit_system) || {};
+    const t = unitKey(a.temperature_unit || us.temperature);
+    const sp = { "km/h": "km/h", mph: "mph", "m/s": "m/s", kn: "kn", kt: "kn", knots: "kn", "ft/s": "mph" }[unitKey(a.wind_speed_unit)];
+    const pr = { hpa: "hPa", mbar: "mbar", inhg: "inHg", mmhg: "mmHg", psi: "inHg", kpa: "hPa", pa: "hPa", cbar: "hPa" }[unitKey(a.pressure_unit)];
+    const imp = /f$/.test(t);
+    const mi = unitKey(us.length) === "mi" || unitKey(a.visibility_unit) === "mi";
+    return { temp: imp ? "°F" : "°C", speed: sp || (imp ? "mph" : "km/h"), press: pr || (imp ? "inHg" : "hPa"),
+      rain: /^in/.test(unitKey(a.precipitation_unit)) || (!a.precipitation_unit && imp) ? "in" : "mm", dist: mi ? "mi" : "km", height: mi ? "ft" : "m" };
+  }
+  // metric value -> display unit (number); a temperature difference with delta = true
+  _cv(kind, v, delta) {
+    if (v === null || v === undefined || !Number.isFinite(v)) return null;
+    const u = this._u[kind];
+    if (kind === "temp" && delta) return u === "°F" ? v * 1.8 : v;
+    const f = UNIT_OUT[kind][u];
+    return f ? f(v) : v;
+  }
+  // formatted value in the display unit (no unit); dec overrides the decimals of the unit
+  _fv(kind, v, dec, delta) {
+    const x = this._cv(kind, v, delta);
+    if (x === null) return "–";
+    const d = dec ?? UNIT_DEC[this._u[kind]] ?? 0;
+    const r = x.toFixed(d);
+    return /^-0(\.0+)?$/.test(r) ? r.slice(1) : r;
+  }
+  // value with its unit: "12 km/h", "0.12 in", "29.92 inHg"
+  _fu(kind, v, dec) { return `${this._fv(kind, v, dec)} ${this._u[kind]}`; }
+  // degrees without the letter, as everywhere in the card: "31°"
+  _deg(v, dec) { return v === null || v === undefined || !Number.isFinite(v) ? "–" : this._fv("temp", v, dec) + "°"; }
+  // translation with metric values in vars: values of `kinds` ({var: "rain" | "height" | "dist"}) are shown in the
+  // display unit; when that is not metric, the metric unit word of the translation is replaced by the new unit
+  _ut(key, vars, kinds, fmt = {}) {
+    const out = Object.assign({}, vars), marks = [];
+    for (const k in kinds) {
+      const kind = kinds[k], u = this._u[kind], conv = UNIT_OUT[kind][u];
+      const val = conv ? conv(vars[k]) : vars[k];
+      const txt = fmt[k] ? fmt[k](val, u) : (Number.isFinite(val) ? val.toFixed(UNIT_DEC[u] ?? 0) : "–");
+      if (!conv) { out[k] = txt; continue; }
+      out[k] = trusted("\u0001" + marks.length + "\u0002");
+      marks.push({ kind, html: `${esc(txt)} ${esc(u)}` });
+    }
+    let s = T(key, out);
+    marks.forEach((m, i) => {
+      const mk = "\u0001" + i + "\u0002", w = UNIT_WORDS[m.kind];
+      const after = new RegExp(mk + "\\s*(?:" + w + ")(?![A-Za-z])"), before = new RegExp("(?:" + w + ")\\s*" + mk);
+      s = after.test(s) ? s.replace(after, m.html) : before.test(s) ? s.replace(before, m.html) : s.split(mk).join(m.html);
+    });
+    return s;
+  }
 
   _zone() {
     const z = this._config.climate;
@@ -738,14 +859,20 @@ class TropicalWeatherCard extends HTMLElement {
     return (c.sources || []).find(ok) || c.weather;
   }
 
-  _num(id) { const s = this._state(id); return s ? num(s.state) : null; }
+  // numeric state; with a kind ("temp", "speed", "press", "rain", "dist", "height") converted from its unit to metric
+  _num(id, kind) {
+    const s = this._state(id);
+    const v = s ? num(s.state) : null;
+    if (v === null || !kind) return v;
+    return toMetric(kind, v, s.attributes && s.attributes.unit_of_measurement);
+  }
 
   _localPressure() {
     // station pressure -> sea-level pressure (barometric formula), so it compares with the models
-    const p = this._num(this._config.pressure);
+    const p = this._num(this._config.pressure, "press");
     if (p === null) return null;
     const h = num(this._config.elevation) ?? num(this._hass.config && this._hass.config.elevation) ?? 0;
-    const t = this._num(this._config.temperature) ?? this._attr(this._activeWeather(), "temperature") ?? 15;
+    const t = this._num(this._config.temperature, "temp") ?? this._attr(this._activeWeather(), "temperature") ?? 15;
     const msl = h > 0 ? p * Math.pow(1 - (0.0065 * h) / (t + 0.0065 * h + 273.15), -5.257) : p;
     return msl + (num(this._config.pressure_offset) || 0);
   }
@@ -758,14 +885,15 @@ class TropicalWeatherCard extends HTMLElement {
     if (first && this._hass.callWS) {
       this._hass.callWS({ type: "history/history_during_period", start_time: new Date(Date.now() - 3600000).toISOString(), entity_ids: [id], minimal_response: true, no_attributes: true, significant_changes_only: false })
         .then((r) => {
-          const pts = (r[id] || []).map((x) => ({ t: (x.lu || x.lc) * 1000, d: num(x.s) })).filter((x) => x.d !== null);
+          const lu = this._hass.states[id] && this._hass.states[id].attributes.unit_of_measurement;
+          const pts = (r[id] || []).map((x) => ({ t: (x.lu || x.lc) * 1000, d: toMetric("dist", x.s, lu) })).filter((x) => x.d !== null);
           const seen = new Set(this._lhist.map((x) => x.t));
           this._lhist = [...pts.filter((x) => !seen.has(x.t)), ...this._lhist].sort((a, b) => a.t - b.t);
           this._lastKey = ""; this._render();
         }).catch(() => null);
     }
     const s = this._hass.states[id];
-    const d = s ? num(s.state) : null;
+    const d = s ? toMetric("dist", s.state, s.attributes && s.attributes.unit_of_measurement) : null;
     if (d !== null) {
       const t = Date.parse(s.last_changed);
       if (!this._lhist.length || this._lhist[this._lhist.length - 1].t !== t) this._lhist.push({ t, d });
@@ -803,7 +931,7 @@ class TropicalWeatherCard extends HTMLElement {
     const h = this._ahead(30);
     if (h.length < 6) return "";
     const { lat, lon } = this._geo();
-    const a = this._state(this._activeWeather()).attributes;
+    const a = this._wx(this._activeWeather());
     const hot = this._heatFrom();
     const rows = h.map((x) => {
       const t = Date.parse(x.datetime), elev = sunElevation(t + 1800000, lat, lon);
@@ -821,7 +949,7 @@ class TropicalWeatherCard extends HTMLElement {
     const pl = asNow < 40 ? ["paws_ok", "#4caf50"] : asNow < 52 ? ["paws_hot", "#ff9800"] : ["paws_danger", "#f44336"];
     let pawSub = T(pl[0]);
     if (asNow >= 40) { const ok = rows.find((r) => r.t > Date.now() && r.asph < 40 && r.pp < 50); if (ok) pawSub += ` · ${T("walk_from", { t: this._fmtTime(new Date(ok.t)) })}`; }
-    tiles.push(`<div class="tile ins"><span class="tl">${T("paws")}</span><img class="tic" src="${TILE_ICONS.paws}" alt=""><b style="color:${pl[1]}">${Math.round(asNow)}°</b><span class="ts">${pawSub}</span></div>`);
+    tiles.push(`<div class="tile ins"><span class="tl">${T("paws")}</span><img class="tic" src="${TILE_ICONS.paws}" alt=""><b style="color:${pl[1]}">${this._deg(asNow)}</b><span class="ts">${pawSub}</span></div>`);
 
     // 2) best time outside: dry, below the hot band, no thunder, 05-22 h local
     // from civil dawn (sun above -6 deg) until 22 h local
@@ -909,23 +1037,21 @@ class TropicalWeatherCard extends HTMLElement {
   // (10 m -> 2 m) and the modelled sunlight of the hour (clear-sky irradiance reduced by the cloud cover).
   // The current hour uses your own sensors where they are set (temperature, humidity, solar_radiation).
   _wbgtHours(h) {
-    const a = this._state(this._activeWeather()).attributes, { lat, lon } = this._geo();
-    const tu = a.temperature_unit, wu = a.wind_speed_unit;
-    const p = /hpa|mbar/i.test(String(a.pressure_unit || "hPa")) ? num(a.pressure) : null;
+    const a = this._wx(this._activeWeather()), { lat, lon } = this._geo();
+    const p = num(a.pressure);
     const now = Date.now();
-    const st = this._state(this._config.temperature);
-    const tSens = st ? toC(num(st.state), st.attributes.unit_of_measurement) : null;
+    const tSens = this._num(this._config.temperature, "temp");
     const rhSens = this._num(this._config.humidity);
     const gSens = this._num(this._config.solar_radiation);
     return h.map((x) => {
       const t = Date.parse(x.datetime), cur = t <= now && now < t + 3600000;
       const mid = cur ? now : t + 1800000, elev = sunElevation(mid, lat, lon);
-      let ta = toC(num(x.temperature), tu);
-      let rh = num(x.humidity) ?? rhFromDew(ta, toC(num(x.dew_point), tu));
+      let ta = num(x.temperature);
+      let rh = num(x.humidity) ?? rhFromDew(ta, num(x.dew_point));
       let g = irradiance(elev, num(x.cloud_coverage));
       if (cur) { if (tSens !== null) ta = tSens; if (rhSens !== null && rhSens > 0 && rhSens <= 100) rh = rhSens; if (gSens !== null && gSens >= 0 && gSens < 1500) g = gSens; }
-      if (rh === null && ta !== null) rh = rhFromDew(ta, toC(num(a.dew_point), tu));
-      const r = ta === null || rh === null ? null : wbgtSun(ta, rh, wind2m(toMs(num(x.wind_speed), wu)), g, elev, p);
+      if (rh === null && ta !== null) rh = rhFromDew(ta, num(a.dew_point));
+      const r = ta === null || rh === null ? null : wbgtSun(ta, rh, wind2m(toMs(num(x.wind_speed) ?? 0)), g, elev, p);
       return { t, cur, wbgt: r ? r.wbgt : null };
     });
   }
@@ -936,9 +1062,9 @@ class TropicalWeatherCard extends HTMLElement {
     const cur = wb.find((r) => r.cur) || wb[0];
     const v = cur ? cur.wbgt : null;
     const band = wbgtBand(v);
-    const fUnit = /F/.test(String((this._hass.config && this._hass.config.unit_system && this._hass.config.unit_system.temperature) || ""));
-    const show = (c) => (fUnit ? c * 9 / 5 + 32 : c).toFixed(fUnit ? 0 : 1) + "°";
-    const limTxt = fUnit ? Math.round(lim * 9 / 5 + 32) + "°F" : lim + "°C";
+    const fUnit = this._u.temp === "°F";
+    const show = (c) => this._deg(c, fUnit ? 0 : 1);
+    const limTxt = fUnit ? this._fv("temp", lim) + "°F" : lim + "°C";
     // window: WBGT below the limit, dry (fewer than 30 % of the models expect rain), no thunder, 05-21 h local
     const good = rows.filter((r, i) => {
       const w = wb[i] && wb[i].wbgt, lh = this._localHour(r.t);
@@ -980,7 +1106,7 @@ class TropicalWeatherCard extends HTMLElement {
     const st = this._hass.states[id], a = (st && st.attributes) || {};
     const unit = String((m && m.statistics_unit_of_measurement) || a.unit_of_measurement || "mm");
     const rate = /\/\s*h$|per hour/i.test(unit) || a.device_class === "precipitation_intensity";
-    const k = /^in/i.test(unit) ? 25.4 : /^cm/i.test(unit) ? 10 : 1; // inches or cm -> mm
+    const k = UNIT_IN.rain(1, unitKey(unit)); // inches or cm -> mm
     const pieces = [];
     let statEnd = start;
     if (m && (rate ? m.has_mean !== false : m.has_sum !== false)) {
@@ -1048,11 +1174,14 @@ class TropicalWeatherCard extends HTMLElement {
     const sat = !!d72 && d72.mm >= very;
     const lvl = load >= very || (sat && load >= heavy) ? 3 : load >= heavy || (sat && f6 >= 0.3 * heavy) ? 2 : sat || load >= heavy / 2 ? 1 : 0;
     const look = [["uv.low", "#4caf50"], ["uv.moderate", "#ffc107"], ["uv.high", "#ff9800"], ["uv.very_high", "#f44336"]][lvl];
-    const mmTxt = (v) => (v < 0.05 ? "0" : v < 9.95 ? v.toFixed(1) : String(Math.round(v)));
+    // amounts: mm with one decimal below 10, whole mm above; inches with two decimals
+    const amt = (v, u) => (u === "in" ? (v < 0.005 ? "0" : v.toFixed(2)) : v < 0.05 ? "0" : v < 9.95 ? v.toFixed(1) : String(Math.round(v)));
+    const R = { m: "rain" }, F = { m: amt };
     const status = sat ? T("fl_saturated") : load >= very ? T("fl_very_heavy") : load >= heavy ? T("fl_heavy") : "";
-    const sub = [status, d24 ? T("fl_past", { m: mmTxt(d24.mm), h: d24.h }) : "", T("fl_next", { m: mmTxt(f6) })].filter(Boolean).join(" · ");
-    const line2 = d72 && d72.h > d24.h ? T("fl_past", { m: mmTxt(d72.mm), h: d72.h }) : note;
-    const tip = ` title="${esc(T("fl_thresholds", { a: heavy, b: very }))}"`;
+    const sub = [status, d24 ? this._ut("fl_past", { m: d24.mm, h: d24.h }, R, F) : "", this._ut("fl_next", { m: f6 }, R, F)].filter(Boolean).join(" · ");
+    const line2 = d72 && d72.h > d24.h ? this._ut("fl_past", { m: d72.mm, h: d72.h }, R, F) : note;
+    const thr = (v, u) => (u === "in" ? v.toFixed(1) : String(Math.round(v * 10) / 10));
+    const tip = ` title="${esc(this._ut("fl_thresholds", { a: heavy, b: very }, { a: "rain", b: "rain" }, { a: thr, b: thr }))}"`;
     return `<div class="tile ins fld"${tip}><span class="tl">${T("flood")}</span><img class="tic" src="${TILE_ICONS.flood}" alt=""><b class="sm" style="color:${look[1]}">${T(look[0])}</b><span class="ts">${sub}</span>${line2 ? `<span class="ts dgl">${line2}</span>` : ""}</div>`;
   }
 
@@ -1073,7 +1202,7 @@ class TropicalWeatherCard extends HTMLElement {
   _lightning() {
     const c = this._config;
     if (!c.lightning_distance && !c.lightning_counter) return null;
-    const d = this._num(c.lightning_distance), n = this._num(c.lightning_counter), az = this._num(c.lightning_azimuth);
+    const d = this._num(c.lightning_distance, "dist"), n = this._num(c.lightning_counter), az = this._num(c.lightning_azimuth);
     const active = d !== null && (n === null || n > 0);
     return { active, d, n: n || 0, az, near: active && d <= (num(c.lightning_alert_km) || 15) };
   }
@@ -1184,7 +1313,7 @@ class TropicalWeatherCard extends HTMLElement {
   }
 
   _pressureTrend() {
-    const t = this._num(this._config.pressure_trend);
+    const t = this._num(this._config.pressure_trend, "press");
     if (t === null) return null;
     let label = T("trend.steady"), arrow = "▶";
     if (t <= -3) { label = T("trend.falling_fast"); arrow = "▼"; } else if (t < -0.5) { label = T("trend.falling"); arrow = "▼"; }
@@ -1244,7 +1373,8 @@ class TropicalWeatherCard extends HTMLElement {
   _tideNow() {
     const s = this._state(this._config.tide);
     if (!s || !Array.isArray(s.attributes.predictions)) return null;
-    const p = s.attributes.predictions.map((x) => ({ t: Date.parse(x.time), h: num(x.height), type: x.type })).filter((x) => x.h !== null).sort((a, b) => a.t - b.t);
+    const tu = s.attributes.unit_of_measurement || s.attributes.height_unit || s.attributes.unit;
+    const p = s.attributes.predictions.map((x) => ({ t: Date.parse(x.time), h: toMetric("height", x.height, tu), type: x.type })).filter((x) => x.h !== null).sort((a, b) => a.t - b.t);
     const now = Date.now();
     // Sources often start their list at the next extreme (or at midnight UTC), so there may be no
     // extreme before "now". Mirror the first known half cycle backwards: the tide before the first
@@ -1291,7 +1421,7 @@ class TropicalWeatherCard extends HTMLElement {
       const maxRate = Math.max(...win.map((v) => v.mm));
       const thunder = win.some((v) => v.thunder);
       const ic = this._config.tropical_mode && maxRate >= 12 ? "tropical-monsoon" : (thunder ? "lightning-rainy" : (most / m >= 0.75 ? "pouring" : "rainy"));
-      return { text: `${lead} · ${T("until", { t: t1 })} · ${T("models_agree", { n: most, m })} · ${mm.toFixed(1)} mm`, cls: most / m >= 0.75 ? "warn" : "info", icon: ic };
+      return { text: `${lead} · ${T("until", { t: t1 })} · ${T("models_agree", { n: most, m })} · ${this._fu("rain", mm)}`, cls: most / m >= 0.75 ? "warn" : "info", icon: ic };
     }
     const obs = this._observed();
     const dry = !obs && this._gaugeDry();
@@ -1311,22 +1441,25 @@ class TropicalWeatherCard extends HTMLElement {
     const maxRate = Math.max(...hh.map((r) => num(r.precipitation) || 0));
     const thunder = hh.some((r) => String(r.condition).startsWith("lightning"));
     const ic = this._config.tropical_mode && maxRate >= 12 ? "tropical-monsoon" : (thunder ? "lightning-rainy" : (peak >= 80 ? "pouring" : "rainy"));
-    return { text: `${lead} · ${T("until", { t: t1 })} · ${T("peak", { p: Math.round(peak) })} · ${mm.toFixed(1)} mm`, cls: peak >= 80 ? "warn" : "info", icon: ic };
+    return { text: `${lead} · ${T("until", { t: t1 })} · ${T("peak", { p: Math.round(peak) })} · ${this._fu("rain", mm)}`, cls: peak >= 80 ? "warn" : "info", icon: ic };
   }
 
   _consensus() {
+    // values are compared in metric units and shown in the display units
+    const u = this._u;
     const metrics = [
-      { k: "temperature", label: T("temperature"), unit: "°", dec: 1 },
-      { k: "wind_speed", label: T("wind"), unit: " km/h", dec: 0 },
-      { k: "humidity", label: T("humidity"), unit: " %", dec: 0 },
-      { k: "pressure", label: T("pressure"), unit: " hPa", dec: 0 },
+      { k: "temperature", label: T("temperature"), kind: "temp", unit: "°", dec: 1 },
+      { k: "wind_speed", label: T("wind"), kind: "speed", unit: " " + u.speed, dec: u.speed === "m/s" ? 1 : 0 },
+      { k: "humidity", label: T("humidity"), kind: null, unit: " %", dec: 0 },
+      { k: "pressure", label: T("pressure"), kind: "press", unit: " " + u.press, dec: UNIT_DEC[u.press] ?? 0 },
     ];
+    const show = (m, v, delta) => (m.kind ? this._fv(m.kind, v, m.dec, delta) : v.toFixed(m.dec));
     const srcs = this._config.sources.map((id) => ({ id, s: this._state(id) })).filter((x) => x.s);
     const short = (id) => { const s = this._state(id); const a = (s && s.attributes.attribution) || id; if (/pirate/i.test(a + id)) return "Pirate"; if (/openweather/i.test(a + id)) return "OWM"; if (/met\.no/i.test(a)) return "Met.no"; if (/tmd|thai meteorological/i.test(a + id)) return "TMD"; return (s && s.attributes.friendly_name) || id; };
-    const local = { temperature: num(this._state(this._config.temperature)?.state), humidity: num(this._state(this._config.humidity)?.state), pressure: this._localPressure() };
+    const local = { temperature: this._num(this._config.temperature, "temp"), humidity: this._num(this._config.humidity), pressure: this._localPressure() };
     const tolerance = { temperature: 1.5, wind_speed: 5, humidity: 8, pressure: 2 };
     return metrics.map((m) => {
-      const vals = srcs.map((x) => ({ n: short(x.id), v: num(x.s.attributes[m.k]) })).filter((x) => x.v !== null);
+      const vals = srcs.map((x) => ({ n: short(x.id), v: num(this._wx(x.id)[m.k]) })).filter((x) => x.v !== null);
       const all = vals.map((x) => x.v);
       if (local[m.k] != null) all.push(local[m.k]);
       if (!all.length) return null;
@@ -1358,11 +1491,11 @@ class TropicalWeatherCard extends HTMLElement {
       });
       const deep = sorted.some((x) => x.lane === "low");
       const high = sorted.some((x) => x.lane === "up");
-      const dots = sorted.map((x) => `<span class="dot${x.lane === "below" ? "" : " " + x.lane}" style="left:${x.p}%" title="${esc(x.n)}: ${x.vs.map((v) => v.toFixed(m.dec)).join(" / ")}${m.unit}"><i>${esc(x.n)}</i></span>`).join("")
-        + (local[m.k] != null ? `<span class="dot loc" style="left:${pos(local[m.k])}%" title="${T("measured")}: ${local[m.k].toFixed(m.dec)}${m.unit}"><i>${T("local")}</i></span>` : "");
+      const dots = sorted.map((x) => `<span class="dot${x.lane === "below" ? "" : " " + x.lane}" style="left:${x.p}%" title="${esc(x.n)}: ${x.vs.map((v) => show(m, v)).join(" / ")}${m.unit}"><i>${esc(x.n)}</i></span>`).join("")
+        + (local[m.k] != null ? `<span class="dot loc" style="left:${pos(local[m.k])}%" title="${T("measured")}: ${show(m, local[m.k])}${m.unit}"><i>${T("local")}</i></span>` : "");
       const shown = local[m.k] != null ? local[m.k] : med;
       return `<div class="cons">
-        <div class="ch"><span>${m.label}</span><b>${shown.toFixed(m.dec)}${m.unit}</b><em class="${agree ? "ag" : "dg"}">${agree ? T("agree") : "± " + (spread / 2).toFixed(m.dec)}</em></div>
+        <div class="ch"><span>${m.label}</span><b>${show(m, shown)}${m.unit}</b><em class="${agree ? "ag" : "dg"}">${agree ? T("agree") : "± " + show(m, spread / 2, true)}</em></div>
         <div class="track${deep ? " deep" : ""}${high ? " high" : ""}"><div class="span" style="left:${pos(lo)}%;width:${pos(hi) - pos(lo)}%"></div>${dots}</div>
       </div>`;
     }).filter(Boolean).join("");
@@ -1383,10 +1516,10 @@ class TropicalWeatherCard extends HTMLElement {
         return `<div class="hr${i === 0 ? " now" : ""}">
           <span class="hh">${i === 0 ? T("now") : esc(this._fmtHour(new Date(t)))}</span>
           <img class="hic" src="${esc(this._iconUrl(nightIcon(ic, this._nightAt(t + 1800000))))}" alt="">
-          <b class="ht">${tp !== null ? Math.round(tp) + "°" : "–"}</b>
+          <b class="ht">${this._deg(tp)}</b>
           <span class="hpv${pp >= 50 ? " wet" : ""}">💧 ${Math.round(pp)}%</span>
           <span class="hbar"><i style="width:${pp}%"></i></span>
-          <span class="hmm">${mm >= 0.1 ? mm.toFixed(1) + " mm" : "&nbsp;"}</span>
+          <span class="hmm">${mm >= 0.1 ? this._fu("rain", mm) : "&nbsp;"}</span>
         </div>`;
       }).join("") + `</div>`;
     }
@@ -1409,7 +1542,7 @@ class TropicalWeatherCard extends HTMLElement {
       if (i % 3 === 0) {
         const d = new Date(Date.parse(x.datetime));
         labels += `<text x="${cx}" y="${base + 22}" class="lbl">${i === 0 ? T("now") : this._fmtHour(d).slice(0, 2)}</text>`;
-        labels += `<text x="${cx}" y="${ty(temps[i]) - 8}" class="tv">${Math.round(temps[i])}°</text>`;
+        labels += `<text x="${cx}" y="${ty(temps[i]) - 8}" class="tv">${this._deg(temps[i])}</text>`;
         if (pp >= 20) labels += `<text x="${cx}" y="${base + 36}" class="pv">${Math.round(pp)}%</text>`;
         const ic = resolveWeatherIcon(x.condition, { precipitationRate: num(x.precipitation) || 0, uvIndex: num(x.uv_index) || 0, apparentTemp: num(x.apparent_temperature) || 0, windSpeed: num(x.wind_speed) || 0, tropicalMode: this._config.tropical_mode, heatFrom: this._heatFrom() });
         icons += `<image href="${esc(this._iconUrl(nightIcon(ic, this._nightAt(Date.parse(x.datetime) + 1800000))))}" x="${cx - 13}" y="${base + 37}" width="26" height="26"/>`;
@@ -1437,16 +1570,16 @@ class TropicalWeatherCard extends HTMLElement {
       const tl = num(x.templow), th = num(x.temperature), mm = num(x.precipitation) || 0, pp = num(x.precipitation_probability);
       const ws = num(x.wind_speed), app = num(x.apparent_temperature);
       const hl = app !== null ? heatLevel(app, this._zone()) : null;
-      const last = ws !== null && ws >= 20 ? "💨 " + Math.round(ws)
-        : hl ? `<span title="${T("feels_like")}" style="color:${hl.hot ? hl.c : "inherit"}">≈ ${Math.round(app)}°</span>` : "";
+      const last = ws !== null && ws >= 20 ? "💨 " + this._fv("speed", ws, 0)
+        : hl ? `<span title="${T("feels_like")}" style="color:${hl.hot ? hl.c : "inherit"}">≈ ${this._deg(app)}</span>` : "";
       return `<div class="day">
         <span class="dn">${i === 0 ? T("today") : this._dayName(t)}</span>
         <span class="di">${this._icon(this._dayIcon(x), 28)}</span>
         <span class="dp">${pp !== null ? Math.round(pp) + "%" : ""}</span>
-        <span class="dmm"><i style="width:${(mm / mmMax) * 100}%"></i><b>${mm.toFixed(1)}</b></span>
-        <span class="dlo">${tl !== null ? Math.round(tl) + "°" : ""}</span>
+        <span class="dmm"><i style="width:${(mm / mmMax) * 100}%"></i><b>${this._fv("rain", mm)}</b></span>
+        <span class="dlo">${tl !== null ? this._deg(tl) : ""}</span>
         <span class="drange"><i style="left:${pos(tl ?? th)}%;width:${Math.max(4, pos(th) - pos(tl ?? th))}%"></i></span>
-        <span class="dhi">${Math.round(th)}°</span>
+        <span class="dhi">${this._deg(th)}</span>
         <span class="dw">${last}</span>
       </div>`;
     }).join("") + `</div>`;
@@ -1457,7 +1590,7 @@ class TropicalWeatherCard extends HTMLElement {
     const lo = num(today.templow), hi = num(today.temperature);
     if (lo === null || hi === null) return "";
     const f = temp === null ? null : clamp((temp - lo) / (hi - lo || 1), 0, 1);
-    return `<div class="rng"><span>${Math.round(lo)}°</span><i>${f !== null ? `<b style="left:${(f * 100).toFixed(1)}%"></b>` : ""}</i><span>${Math.round(hi)}°</span></div>`;
+    return `<div class="rng"><span>${this._deg(lo)}</span><i>${f !== null ? `<b style="left:${(f * 100).toFixed(1)}%"></b>` : ""}</i><span>${this._deg(hi)}</span></div>`;
   }
 
   _windGraph() {
@@ -1472,14 +1605,14 @@ class TropicalWeatherCard extends HTMLElement {
     const line = (arr) => arr.map((v, i) => (i ? "L" : "M") + X(i).toFixed(1) + " " + Y(v ?? 0).toFixed(1)).join(" ");
     const wl = line(w);
     const peak = Math.max(...w), gpk = hasG ? Math.max(...g.filter((v) => v !== null)) : null;
-    return `<div class="wg"><div class="wgh"><span>${T("next_24h")}</span><span>${T("max")} ${Math.round(peak)}${gpk !== null ? ` · ${T("gust")} ${Math.round(gpk)}` : ""} km/h</span></div>
+    return `<div class="wg"><div class="wgh"><span>${T("next_24h")}</span><span>${T("max")} ${this._fv("speed", peak, 0)}${gpk !== null ? ` · ${T("gust")} ${this._fv("speed", gpk, 0)}` : ""} ${this._u.speed}</span></div>
       <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><defs><linearGradient id="wgF" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgba(0,188,212,.45)"/><stop offset="1" stop-color="rgba(0,188,212,0)"/></linearGradient></defs>
       <path d="${wl} L ${W} ${H} L 0 ${H} Z" fill="url(#wgF)"/><path d="${wl}" fill="none" stroke="#00bcd4" stroke-width="2" vector-effect="non-scaling-stroke"/>
       ${hasG ? `<path d="${line(g)}" fill="none" stroke="#ffc107" stroke-width="1.5" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/>` : ""}</svg></div>`;
   }
 
   _gust() {
-    const g = this._num(this._config.wind_gust);
+    const g = this._num(this._config.wind_gust, "speed");
     return g !== null ? g : this._attr(this._activeWeather(), "wind_gust_speed");
   }
 
@@ -1513,9 +1646,9 @@ class TropicalWeatherCard extends HTMLElement {
     const bft = BFT.filter((t) => sp >= t).length;
     const col = sp < 20 ? "#00bcd4" : sp < 29 ? "#4caf50" : sp < 50 ? "#ff9800" : "#ff4444";
     const gc = gust === null ? "#9e9e9e" : gust < 30 ? "#4caf50" : gust < 50 ? "#ffc107" : gust < 75 ? "#ff9800" : "#f44336";
-    const chips = `<div class="chips">${gust !== null ? `<span class="chip" style="--cc:${gc}">${T("gust")} ${Math.round(gust)} km/h</span>` : ""}<span class="chip" style="--cc:${col}">Bft ${bft}</span></div>`;
+    const chips = `<div class="chips">${gust !== null ? `<span class="chip" style="--cc:${gc}">${T("gust")} ${this._fu("speed", gust, 0)}</span>` : ""}<span class="chip" style="--cc:${col}">Bft ${bft}</span></div>`;
     return `<div class="tile wnd" style="grid-column:span ${span}">
-      <div class="wnd-l"><span class="tl">${T("wind")}</span><b>${ws !== null ? Math.round(ws) : "–"}<small> km/h</small></b><span class="ts" style="color:${col};opacity:1;font-weight:600">${NAMES[bft]}</span>${chips}</div>
+      <div class="wnd-l"><span class="tl">${T("wind")}</span><b>${ws !== null ? this._fv("speed", ws, this._u.speed === "m/s" ? 1 : 0) : "–"}<small> ${this._u.speed}</small></b><span class="ts" style="color:${col};opacity:1;font-weight:600">${NAMES[bft]}</span>${chips}</div>
       ${span >= 3 ? this._windGraph() : ""}
       ${this._compass(wb, sp)}
     </div>`;
@@ -1556,8 +1689,8 @@ class TropicalWeatherCard extends HTMLElement {
       return `<div class="wd${i === 0 ? " now" : ""}">
         <span class="wn">${i === 0 ? T("today") : this._dayName(t)}</span>
         ${this._icon(this._dayIcon(x), 34)}
-        <span class="wh">${th !== null ? Math.round(th) + "°" : "–"}</span>
-        <span class="wl">${tl !== null ? Math.round(tl) + "°" : ""}</span>
+        <span class="wh">${this._deg(th)}</span>
+        <span class="wl">${tl !== null ? this._deg(tl) : ""}</span>
         <span class="wp${wet ? " wet" : ""}">${pp !== null ? "💧" + Math.round(pp) + "%" : ""}</span>
       </div>`;
     }).join("") + `</div>`;
@@ -1576,7 +1709,7 @@ class TropicalWeatherCard extends HTMLElement {
     const marks = tide.p.filter((x) => x.t > from && x.t < to).map((x) => ({ ...x, lx: clamp(X(x.t), 22, W - 22) })).map((x) =>
       `<circle cx="${X(x.t)}" cy="${Y(x.h)}" r="3.5" fill="${x.type === "high" ? "#4fc3f7" : "#90a4ae"}"/>
        <text x="${x.lx}" y="${x.type === "high" ? Y(x.h) - 9 : Y(x.h) + 18}" class="tv">${this._fmtTime(new Date(x.t))}</text>
-       <text x="${x.lx}" y="${x.type === "high" ? Y(x.h) - 21 : Y(x.h) + 30}" class="pv">${x.h.toFixed(1)} m</text>`).join("");
+       <text x="${x.lx}" y="${x.type === "high" ? Y(x.h) - 21 : Y(x.h) + 30}" class="pv">${this._fu("height", x.h)}</text>`).join("");
     const nx = X(now), ny = Y(tide.now);
     return `<svg class="tide" viewBox="0 0 ${W} ${H}">
       <defs><linearGradient id="wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgba(79,195,247,.45)"/><stop offset="1" stop-color="rgba(79,195,247,.03)"/></linearGradient></defs>
@@ -1585,7 +1718,7 @@ class TropicalWeatherCard extends HTMLElement {
       <circle cx="${nx}" cy="${ny}" r="5.5" fill="#d4af37" stroke="#141416" stroke-width="2"/>
       ${marks}
     </svg>
-    <div class="legend"><span>${T("now")} ${tide.now.toFixed(2)} m · ${tide.rising ? T("rising") + " ▲" : T("falling") + " ▼"}</span><span>${tide.next.type === "high" ? T("high_tide") : T("low_tide")} ${this._fmtTime(new Date(tide.next.t))} (${tide.next.h.toFixed(2)} m)</span></div>`;
+    <div class="legend"><span>${T("now")} ${this._fu("height", tide.now, 2)} · ${tide.rising ? T("rising") + " ▲" : T("falling") + " ▼"}</span><span>${tide.next.type === "high" ? T("high_tide") : T("low_tide")} ${this._fmtTime(new Date(tide.next.t))} (${this._fu("height", tide.next.h, 2)})</span></div>`;
   }
 
   // ---------- Render ----------
@@ -1596,7 +1729,8 @@ class TropicalWeatherCard extends HTMLElement {
     const wid = this._activeWeather();
     const w = this._state(wid);
     if (!w) { this._root = null; this._skyKey = null; this.shadowRoot.innerHTML = `<ha-card style="padding:16px">${T("entity_missing", { e: c.weather })}</ha-card>`; return; }
-    const a = w.attributes;
+    this._u = this._unitSet();
+    const a = this._wx(wid);
     const sun = this._sunInfo();
     const obsNow = this._observed();
     const hourly = this._hourly;
@@ -1609,8 +1743,8 @@ class TropicalWeatherCard extends HTMLElement {
     if (cond === "sunny" && !sun.up) cond = "clear-night";
     const cloudCov = num(a.cloud_coverage) ?? (cond === "cloudy" ? 95 : cond === "partlycloudy" ? 50 : 15);
 
-    const locT = num(this._state(c.temperature)?.state);
-    const locH = num(this._state(c.humidity)?.state);
+    const locT = this._num(c.temperature, "temp");
+    const locH = this._num(c.humidity);
     const temp = locT ?? num(a.temperature);
     const hum = locH ?? num(a.humidity);
     const hi = heatIndex(temp, hum);
@@ -1630,7 +1764,7 @@ class TropicalWeatherCard extends HTMLElement {
     if (c.tropical_mode && cyc && cyc.near) heroIcon = "tropical-cyclone";
     const lt = this._lightning();
     const pt = this._pressureTrend();
-    const sea = this._num(c.sea_temperature);
+    const sea = this._num(c.sea_temperature, "temp");
     const pLocal = this._localPressure();
     const pShown = pLocal ?? num(a.pressure);
     const name = c.name || (this._hass.config && this._hass.config.location_name) || T("weather");
@@ -1677,28 +1811,28 @@ class TropicalWeatherCard extends HTMLElement {
           <div class="sunbox">${sun.up ? "☀︎ ↓" : "☀︎ ↑"} ${this._fmtTime(new Date(sun.up ? sun.set : sun.rise))}<br><span>${dl}</span></div>
         </div>
         <div class="hbot">
-          <div class="temp">${temp !== null ? temp.toFixed(1) : "–"}<sup>°C${locT !== null ? `<span class="gold tdot" title="${T("measured")}">●</span>` : ""}</sup></div>
+          <div class="temp">${temp !== null ? this._fv("temp", temp, 1) : "–"}<sup>${this._u.temp}${locT !== null ? `<span class="gold tdot" title="${T("measured")}">●</span>` : ""}</sup></div>
           <div class="hmeta">
-            <div>${T("feels_like")} <b style="color:${hl.c}">${hi !== null ? Math.round(hi) + "°" : "–"}</b> · ${hl.t}</div>
+            <div>${T("feels_like")} <b style="color:${hl.c}">${this._deg(hi)}</b> · ${hl.t}</div>
             ${hum !== null ? `<div class="hhum"><svg width="11" height="13" viewBox="0 0 24 28"><path d="M12 2C12 2 3 13 3 18.5a9 9 0 0 0 18 0C21 13 12 2 12 2z" fill="#4fc3f7"/></svg>${T("humidity")} <b>${Math.round(hum)} %</b>${locH !== null ? ` <span class="gold">●</span>` : ""}</div>` : ""}
             ${this._rangeBar(today, temp)}${locT !== null || locH !== null ? `<div class="msr">● ${T("measured")}</div>` : ""}
           </div>
         </div>`;
     const storm = this._stormTrack();
     const tiles = [
-      `<div class="tile"><span class="tl">${T("heat_index")}</span><b style="color:${hl.c}">${hi !== null ? Math.round(hi) + "°" : "–"}</b><span class="ts">${hl.t}</span></div>`,
-      `<div class="tile"><span class="tl">${T("mugginess")}</span><b>${dp !== null ? dp.toFixed(0) + "°" : "–"}</b><span class="ts">${dewLevel(dp)} · ${hum !== null ? Math.round(hum) : "–"} %</span></div>`,
+      `<div class="tile"><span class="tl">${T("heat_index")}</span><b style="color:${hl.c}">${this._deg(hi)}</b><span class="ts">${hl.t}</span></div>`,
+      `<div class="tile"><span class="tl">${T("mugginess")}</span><b>${this._deg(dp)}</b><span class="ts">${dewLevel(dp)} · ${hum !== null ? Math.round(hum) : "–"} %</span></div>`,
       `<div class="tile"><span class="tl">${T("uv_max")}</span><b style="color:${ul.c}">${uvMax !== null ? uvMax.toFixed(1) : "–"}</b><span class="ts">${ul.t}</span></div>`,
       { wind: true },
-      pShown !== null ? `<div class="tile"><span class="tl">${T("pressure")}</span><b>${Math.round(pShown)}<small> hPa</small></b><span class="ts">${pt ? `${pt.arrow} ${pt.t > 0 ? "+" : ""}${pt.t.toFixed(1)} / 3 h · ${pt.label}` : (pLocal !== null ? T("measured") : "")}</span></div>` : "",
-      lt ? `<div class="tile${lt.near ? " hot" : ""}"><span class="tl">${T("lightning")}</span>${lt.active ? `<b>${lt.d.toFixed(0)}<small> km</small></b><span class="ts">${lt.az !== null ? `${T("from", { d: COMPASS[Math.round(lt.az / 45) % 8] })} · ` : ""}${T("strikes", { n: lt.n })}${storm.trend ? ` · ${storm.trend === "approach" ? "▼ ~" + storm.eta + " min" : T(storm.trend === "away" ? "storm_away" : "storm_steady")}` : ""}</span>` : `<b>–</b><span class="ts">${T("none_nearby")}</span>`}</div>` : "",
-      sea !== null ? `<div class="tile"><span class="tl">${T("sea")}</span><b>${sea.toFixed(1)}°</b><span class="ts">${T("water_temp")}</span></div>` : "",
-      tide ? `<div class="tile"><span class="tl">${T("tide")}</span><b>${tide.now.toFixed(1)}<small> m</small></b><span class="ts">${tide.rising ? "▲ " + T("rising") : "▼ " + T("falling")} · ${tide.next.type === "high" ? T("high") : T("low")} ${this._fmtTime(new Date(tide.next.t))}</span></div>` : ""
+      pShown !== null ? `<div class="tile"><span class="tl">${T("pressure")}</span><b>${this._fv("press", pShown)}<small> ${this._u.press}</small></b><span class="ts">${pt ? `${pt.arrow} ${pt.t > 0 ? "+" : ""}${this._fv("press", pt.t, this._u.press === "inHg" ? 2 : 1)} / 3 h · ${pt.label}` : (pLocal !== null ? T("measured") : "")}</span></div>` : "",
+      lt ? `<div class="tile${lt.near ? " hot" : ""}"><span class="tl">${T("lightning")}</span>${lt.active ? `<b>${this._fv("dist", lt.d, 0)}<small> ${this._u.dist}</small></b><span class="ts">${lt.az !== null ? `${T("from", { d: COMPASS[Math.round(lt.az / 45) % 8] })} · ` : ""}${T("strikes", { n: lt.n })}${storm.trend ? ` · ${storm.trend === "approach" ? "▼ ~" + storm.eta + " min" : T(storm.trend === "away" ? "storm_away" : "storm_steady")}` : ""}</span>` : `<b>–</b><span class="ts">${T("none_nearby")}</span>`}</div>` : "",
+      sea !== null ? `<div class="tile"><span class="tl">${T("sea")}</span><b>${this._deg(sea, 1)}</b><span class="ts">${T("water_temp")}</span></div>` : "",
+      tide ? `<div class="tile"><span class="tl">${T("tide")}</span><b>${this._fv("height", tide.now, 1)}<small> ${this._u.height}</small></b><span class="ts">${tide.rising ? "▲ " + T("rising") : "▼ " + T("falling")} · ${tide.next.type === "high" ? T("high") : T("low")} ${this._fmtTime(new Date(tide.next.t))}</span></div>` : ""
     ].filter(Boolean);
     this._root.content.innerHTML = `
       ${this._alertBanner()}
-      ${cyc ? `<div class="alert cyc">${this._icon("tropical-cyclone", 30)}<span>${T("cond.tropical-cyclone")}: <b>${esc(cyc.name)}</b>${cyc.dist !== null ? ` · ${T("km_away", { d: Math.round(cyc.dist) })}` : ""}</span></div>` : ""}
-      ${lt && lt.near && storm.trend !== "approach" ? `<div class="alert bolt">${this._icon("lightning", 30)}<span>${T("lightning")} <b>${lt.d.toFixed(0)} km</b>${lt.az !== null ? ` ${T("to_the", { d: COMPASS[Math.round(lt.az / 45) % 8] })}` : ""} · ${T("strikes", { n: lt.n })}</span></div>` : ""}
+      ${cyc ? `<div class="alert cyc">${this._icon("tropical-cyclone", 30)}<span>${T("cond.tropical-cyclone")}: <b>${esc(cyc.name)}</b>${cyc.dist !== null ? ` · ${this._ut("km_away", { d: cyc.dist }, { d: "dist" }, { d: (v) => String(Math.round(v)) })}` : ""}</span></div>` : ""}
+      ${lt && lt.near && storm.trend !== "approach" ? `<div class="alert bolt">${this._icon("lightning", 30)}<span>${T("lightning")} <b>${this._fu("dist", lt.d, 0)}</b>${lt.az !== null ? ` ${T("to_the", { d: COMPASS[Math.round(lt.az / 45) % 8] })}` : ""} · ${T("strikes", { n: lt.n })}</span></div>` : ""}
       ${storm.trend === "approach" && lt && lt.active && (storm.eta <= 60 || lt.d <= 30) ? `<div class="alert bolt">${this._icon("lightning-rainy", 30)}<span>${T("storm_approach", { d: lt.az !== null ? COMPASS[Math.round(lt.az / 45) % 8] : "–", m: storm.eta })}</span></div>` : ""}
       ${storm.until && storm.until > Date.now() ? `<div class="alert bolt">${this._icon("lightning", 30)}<span>${T("stay_inside", { t: this._fmtTime(new Date(storm.until)) })}</span></div>` : ""}
       ${((nc) => `<div class="rain ${nc && rain.cls === "ok" ? "info" : rain.cls}">${this._icon(nightIcon(nc && rain.cls === "ok" ? "rainy" : rain.icon, !sun.up), 30)}<span>${nc ? `<b class="nc">${nc}</b><br>` : ""}${rain.text}</span></div>`)(this._nowcast())}
@@ -2005,6 +2139,7 @@ class TropicalWeatherCardEditor extends HTMLElement {
         this._entity("sun", [{ domain: "sun" }]),
         select("language", langs),
         select("climate", ["auto", "tropical", "subtropical", "temperate"].map((v) => ({ value: v, label: this._label(v === "auto" ? "opt_auto" : "climate_" + v) }))),
+        select("units", ["auto", "metric", "imperial"].map((v) => ({ value: v, label: this._label(v === "auto" ? "opt_auto" : "units_" + v) }))),
       ], true),
       sec("sec_sensors", "mdi:thermometer", [
         this._entity("temperature", edDc("temperature")),
@@ -2116,7 +2251,7 @@ class TropicalWeatherCardEditor extends HTMLElement {
   }
 }
 
-const ED_FIELDS = ["weather", "name", "sources", "sun", "language", "climate",
+const ED_FIELDS = ["weather", "name", "sources", "sun", "language", "climate", "units",
   "temperature", "humidity", "pressure", "pressure_trend", "elevation", "pressure_offset", "solar_radiation", "rain_rate", "illuminance", "illuminance_factor", "illuminance_max", "observed_condition", "wind_gust",
   "insights", "best_max_feels", "best_max_uv", "breeding", "dengue", "beach", "waves", "beach_max_wave", "beach_max_uv", "nowcast", "flood", "flood_heavy_mm", "flood_very_heavy_mm", "activity", "activity_max_wbgt",
   "sea_temperature", "tide", "lightning_distance", "lightning_counter", "lightning_azimuth", "lightning_alert_km", "cyclone", "cyclone_alert_km",

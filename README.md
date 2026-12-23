@@ -95,6 +95,7 @@ Most weather cards are made for four seasons. In the tropics the questions are d
 - **Wind compass** with Beaufort scale, gusts and a 24 h wind and gust graph.
 - **Week strip** (8 days, 6 on phones), **hourly chart** with temperature, rain probability and UV, **8-day list**, **tide curve** and an optional **radar tab** that embeds any radar card you already use.
 - **Animated icons and sky scenes** built in, plus an optional **photorealistic pack**.
+- **Your units** – °C or °F, km/h, m/s, mph or knots, hPa, mbar, inHg or mmHg, mm or inches, km or miles, m or feet: the card shows the units of your weather entity (your Home Assistant unit system) and converts sensors that report in other units, so a station in °F, mph, inHg and in/h works as well as a metric one. Override with `units:`.
 - **19 languages**, picked automatically from your Home Assistant profile.
 - **Visual editor** – every option in the dashboard editor, grouped in sections with entity pickers and help texts.
 
@@ -201,7 +202,7 @@ radar_card:
 | `pressure` | – | Station pressure sensor; reduced to sea level with `elevation`. |
 | `elevation` | HA elevation | Height above sea level in m for the pressure reduction. |
 | `pressure_offset` | `0` | Correction in hPa added after the reduction. |
-| `pressure_trend` | – | Sensor with the pressure change over 3 h in hPa. |
+| `pressure_trend` | – | Sensor with the pressure change over 3 h (hPa, inHg, ...). |
 | `solar_radiation` | – | Global radiation in W/m². Without it the card models it from sun position and cloud cover. |
 | `sea_temperature` | – | Sea surface temperature sensor. |
 | `tide` | – | Sensor with a `predictions` attribute: list of `{time, height, type: high \| low}`. |
@@ -211,7 +212,7 @@ radar_card:
 | `cyclone_alert_km` | `400` | Distance at which a cyclone takes over the sky scene. |
 | `rain_consensus` | `true` | The rain outlook, laundry and best-time tiles ask every weather entity in `sources`, not only the main one. A model counts as "rain" with a probability of 50 % or more, or with 0.3 mm or more when it gives no probability. The outlook shows how many models agree; the laundry tile only counts an hour as wet when more than half of the models agree. |
 | `observed_condition` | – | An entity whose state is a weather condition seen right now (`sunny`, `partlycloudy`, `cloudy`, `rainy`, `pouring`, ...), for example an `input_select` filled from your outdoor cameras. For the current hour it overrules every model: hero condition (gold ● marker), rain outlook, laundry and best time. `unknown` is ignored. See [Observed weather from cameras](#observed-weather-from-cameras). |
-| `rain_rate` | – | Your own rain gauge: a rain rate sensor in mm/h, or an accumulating rain sensor in mm (e.g. rain today), whose increase over the last 15 minutes is used. From 0.2 mm/h it shows rain (from 10 mm/h heavy rain) and beats every other source; at 0 the current hour counts as dry, so the models and the camera cannot report rain. See [Your own sensors](#your-own-sensors-rain-gauge-and-light-sensor). |
+| `rain_rate` | – | Your own rain gauge: a rain rate sensor in mm/h (or in/h), or an accumulating rain sensor in mm or in (e.g. rain today), whose increase over the last 15 minutes is used. From 0.2 mm/h it shows rain (from 10 mm/h heavy rain) and beats every other source; at 0 the current hour counts as dry, so the models and the camera cannot report rain. See [Your own sensors](#your-own-sensors-rain-gauge-and-light-sensor). |
 | `illuminance` | – | An outdoor light sensor in lux. By day (sun above 10°) its 10-minute mean is compared with the clear-sky illuminance for the current sun elevation: from 65 % sunny, from 35 % partly cloudy, below that cloudy. It overrules the camera for clouds and sun. |
 | `illuminance_factor` | `120` | Lux per W/m² used for the clear-sky illuminance. Raise it if the sensor shows *Sunny* under a hazy sky, lower it if it never reaches *Sunny* in full sun. |
 | `illuminance_max` | – | The highest value your sensor can report (e.g. `65535`). At that value it counts as full sun, so a saturated sensor does not look like clouds. |
@@ -219,7 +220,7 @@ radar_card:
 | `dengue` | – | Dengue level sensor of [Mosquito Watch](https://github.com/mb26-dev/ha-mosquito-watch). Works with every Mosquito Watch country and the world source. The mosquito tile then also shows the dengue situation in your region: *below normal*, *normal*, *elevated* or *high*, with the cases of the last 4 weeks (weekly sources) or the level only (monthly world source). |
 | `breeding` | – | Breeding outlook sensor of [Mosquito Watch](https://github.com/mb26-dev/ha-mosquito-watch) 0.3 or later (`sensor.mosquito_breeding_outlook`). Its score (rain of the last 14 days, temperature and humidity measured at your home) replaces the forecast-based breeding pressure of the mosquito tile, which then shows *Breeding: Low / Moderate / High*. The tile still combines it with the biting activity of the current hour. |
 | `beach` | `false` | Shows the *Beach time* tile. Needs `tide` and/or `waves`. An hour counts as good from 6 to 19 h with the sun above 5°, under 30 % rain, no thunder, UV below `beach_max_uv`, waves below `beach_max_wave` and the tide at 30 % of the local range or more. |
-| `waves` | – | Wave height in m: a plain sensor, or a [Sea State Forecast](https://github.com/mb26-dev/ha-sea-state) sensor with a `wave_height_m` attribute. An hourly list in a `forecast` attribute (`time` or `datetime` with `wave_height` or `wave_height_m`) is used when present. |
+| `waves` | – | Wave height: a plain sensor (m or ft), or a [Sea State Forecast](https://github.com/mb26-dev/ha-sea-state) sensor with a `wave_height_m` attribute. An hourly list in a `forecast` attribute (`time` or `datetime` with `wave_height` or `wave_height_m`) is used when present. |
 | `beach_max_wave` | `1.0` | Highest wave height in m for beach time. |
 | `beach_max_uv` | `8` | Hours from this UV index on do not count as beach time. |
 | `best_max_feels` | climate band | Highest feels-like temperature for *Best time outside*. Default: top of the comfortable band (32 °C tropical, 29 °C subtropical, 27 °C temperate). |
@@ -234,9 +235,10 @@ radar_card:
 | `alert_areas` | – | Only show warnings whose `geocodes` or area description contain one of these codes or names (e.g. `TH-10`, `Bangkok`). Warnings without area information are always shown. |
 | `alert_min_severity` | `minor` | Lowest severity shown: `minor`, `moderate`, `severe` or `extreme`. Warnings without a severity count as `minor`. |
 | `alert_max_age` | `24` | Hours an event entity (e.g. a feed item) stays visible when it has no expiry time. |
-| `wind_gust` | weather attribute | Gust sensor in km/h; by default `wind_gust_speed` of the weather entity. |
+| `wind_gust` | weather attribute | Gust sensor (any speed unit); by default `wind_gust_speed` of the weather entity. |
 | `radar_card` | – | Any card config; shown in the *Radar* tab. |
 | `climate` | `auto` | Heat stress bands: `auto` (from latitude), `tropical`, `subtropical` or `temperate`. |
+| `units` | `auto` | Units shown on the card. `auto` uses the units of the main weather entity (your Home Assistant unit system, or what you set for that entity: °C/°F, km/h, m/s, mph or kn, hPa, mbar, inHg or mmHg, mm or in), distances in mi with an imperial length unit. `metric` shows °C, km/h, hPa, mm, km and m; `imperial` shows °F, mph, inHg, in, mi and ft. Weather entities and sensors are read in whatever unit they report (`temperature_unit` & co. or `unit_of_measurement`) and converted. The limits in the options (`best_max_feels`, `flood_heavy_mm`, `beach_max_wave`, `lightning_alert_km`, ...) stay metric. |
 | `tropical_mode` | `true` | Monsoon, tropical heat and cyclone conditions. |
 | `language` | `auto` | Language code, see below. `auto` uses your Home Assistant profile. |
 | `show_week` | `true` | Week strip above the tabs. |
@@ -433,7 +435,7 @@ The card computes it for every forecast hour with the model of Liljegren et al. 
 | 28–30 °C | **High risk** | limit intense training, longer rest periods |
 | 30 °C and above | **Cancel hard training** | stop strenuous exercise, only light activity with long breaks |
 
-Levels after the ACSM position stand on exertional heat illness (Armstrong et al. 2007) and the ISO 7243 reference values. The window below the limit only counts dry hours (fewer than 30 % of the models expect rain), without thunder, between 05:00 and 21:59. The values are model estimates for full sun; in shade the WBGT is lower. It does not replace medical advice or a measured WBGT on site. With an imperial unit system the tile shows °F.
+Levels after the ACSM position stand on exertional heat illness (Armstrong et al. 2007) and the ISO 7243 reference values. The window below the limit only counts dry hours (fewer than 30 % of the models expect rain), without thunder, between 05:00 and 21:59. The values are model estimates for full sun; in shade the WBGT is lower. It does not replace medical advice or a measured WBGT on site. With °F as display unit the tile shows °F.
 
 ### Photorealistic pack
 
