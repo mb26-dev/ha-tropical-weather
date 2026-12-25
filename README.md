@@ -78,6 +78,7 @@ Most weather cards are made for four seasons. In the tropics the questions are d
 - **Beach time** (opt-in) – the next window for the beach: daylight, dry, no thunder, UV and waves below your limits and not near low tide. Shows the current wave height and whether the tide is rising or falling.
 - **Flood risk** (opt-in, new in 1.9.0) – heavy rain and flood risk from the rain your gauge measured in the last 24 and 72 hours plus the forecast for the next 6 hours: *Ground saturated · 48 mm in 24 h · +20 mm next 6 h*. Levels follow common tropical daily rainfall classes (heavy from 35 mm, very heavy from 90 mm in 24 h). Without a rain gauge the tile shows the forecast part and says so.
 - **Run / work outside** (opt-in, new in 1.10.0) – the Wet Bulb Globe Temperature (WBGT) in the sun for every forecast hour, from air temperature, humidity, sunlight and wind (Liljegren model, the method behind most heat-stress services). Shows the current WBGT with a risk level for training and outdoor work and the next dry window without thunder below your limit, today or tomorrow: *27.4° · Caution · WBGT < 28°C: Tomorrow 06–09*.
+- **Indoor: mould and airing** (opt-in, new in 1.11.0) – add your rooms' temperature and humidity sensors and the card tells you whether to open the windows or keep them closed: it compares the dew point inside and outside (the real amount of water in the air) and how hot it feels, and looks ahead in the hourly forecast: *Open windows · open now until ~09:00* or, the tropical normal, *Keep windows closed · more humid outside · run AC / dehumidifier · airing window 05–08*. Each room shows its mould risk from how many of the last 24 hours its humidity stayed above 70 %.
 - **Rain in the next hour** – with a minute-by-minute forecast (e.g. Pirate Weather minutely) the rain banner says when rain starts and how long it lasts, or when it stops: *Rain from approx. 15:40 · approx. 25 min*.
 
 **Official warnings**
@@ -182,6 +183,13 @@ waves: sensor.current_wave_height            # wave height in m
 nowcast: sensor.pirate_weather_nowcast       # minute-by-minute rain, see below
 flood: true                                  # flood risk tile (uses rain_rate)
 activity: true                               # run / work outside tile (WBGT)
+indoor:                                      # indoor tile: mould risk and airing advice
+  - name: Living room
+    temperature: sensor.living_room_temperature
+    humidity: sensor.living_room_humidity
+  - name: Bedroom
+    temperature: sensor.bedroom_temperature
+    humidity: sensor.bedroom_humidity
 alerts:                       # official warnings banner
   - auto                      # every CAP alert sensor
   - event.latest_alerts_from_thai_meteorological_department_tmd
@@ -238,6 +246,8 @@ radar_card:
 | `wind_gust` | weather attribute | Gust sensor (any speed unit); by default `wind_gust_speed` of the weather entity. |
 | `radar_card` | – | Any card config; shown in the *Radar* tab. |
 | `climate` | `auto` | Heat stress bands: `auto` (from latitude), `tropical`, `subtropical` or `temperate`. |
+| `indoor` | – | List of rooms, each with `name` (optional, default: the name of the humidity sensor), `temperature` and `humidity` (sensors, up to 8 rooms). Shows the *Indoor* tile with the airing advice and the mould risk per room. See [Indoor: mould and airing](#indoor-mould-and-airing). |
+| `indoor_mold_rh` | `70` | Relative humidity in % from which the hours count towards the mould risk. Hours 10 points above it (80 % by default) count as very humid. |
 | `units` | `auto` | Units shown on the card. `auto` uses the units of the main weather entity (your Home Assistant unit system, or what you set for that entity: °C/°F, km/h, m/s, mph or kn, hPa, mbar, inHg or mmHg, mm or in), distances in mi with an imperial length unit. `metric` shows °C, km/h, hPa, mm, km and m; `imperial` shows °F, mph, inHg, in, mi and ft. Weather entities and sensors are read in whatever unit they report (`temperature_unit` & co. or `unit_of_measurement`) and converted. The limits in the options (`best_max_feels`, `flood_heavy_mm`, `beach_max_wave`, `lightning_alert_km`, ...) stay metric. |
 | `tropical_mode` | `true` | Monsoon, tropical heat and cyclone conditions. |
 | `language` | `auto` | Language code, see below. `auto` uses your Home Assistant profile. |
@@ -436,6 +446,42 @@ The card computes it for every forecast hour with the model of Liljegren et al. 
 | 30 °C and above | **Cancel hard training** | stop strenuous exercise, only light activity with long breaks |
 
 Levels after the ACSM position stand on exertional heat illness (Armstrong et al. 2007) and the ISO 7243 reference values. The window below the limit only counts dry hours (fewer than 30 % of the models expect rain), without thunder, between 05:00 and 21:59. The values are model estimates for full sun; in shade the WBGT is lower. It does not replace medical advice or a measured WBGT on site. With °F as display unit the tile shows °F.
+
+### Indoor: mould and airing
+
+```yaml
+indoor:
+  - name: Living room
+    temperature: sensor.living_room_temperature
+    humidity: sensor.living_room_humidity
+  - name: Bathroom
+    temperature: sensor.bathroom_temperature
+    humidity: sensor.bathroom_humidity
+# indoor_mold_rh: 70   # %
+```
+
+In the visual editor the rooms are in the section *Indoor* (up to four there, more in YAML).
+
+**Open the windows or run the AC?** Relative humidity alone does not tell you whether outside air dries your rooms, because warm air holds more water. The card compares the **dew point** – the absolute amount of water in the air – inside (mean of your rooms, from temperature and humidity with the Magnus formula) and outside (your own `temperature` and `humidity` sensors when both are set, otherwise the weather entity):
+
+| Advice | When |
+|---|---|
+| **Open windows** · *open now until ~09:00* | the outside dew point is at least 2 °C below the inside one, it does not feel hotter outside than inside (heat index of both) and fewer than half of the models expect rain or thunder this hour. The time is the first forecast hour that no longer meets these conditions. |
+| **Keep windows closed** · *more humid outside* | the outside dew point is above the inside one – the tropical normal for most of the day. With a room at 60 % or more the card adds *run AC / dehumidifier*. |
+| **Keep windows closed** · *feels hotter outside* | the outside air is drier, but it feels hotter outside than inside. |
+| **Airing makes little difference** | the dew points are within 2 °C and it is not hotter outside. |
+
+When the windows should stay closed, the tile names the next *airing window* in the hourly forecast (usually early morning or after rain) if there is one in the next 24 hours.
+
+**Mould risk** per room from the humidity history of the last 24 hours (Home Assistant history, refreshed every 10 minutes): mould grows where humidity stays high for long – building guidelines use about 80 % at the wall surface as the limit, which an indoor air humidity of around 70 % already reaches on cool walls or behind furniture.
+
+| Level | Last 24 hours |
+|---|---|
+| **High** | 6 h or more at 80 % or above, or 18 h or more at 70 % or above |
+| **Moderate** | 6 h or more at 70 % or above, or 80 % or above right now |
+| **Low** | everything else |
+
+The limit of 70 % can be changed with `indoor_mold_rh` (80 % = limit + 10). Each room also shows its temperature, humidity, dew point and the hours above the limit. Sensors in °F are converted. It is a rule of thumb for airing and drying, not a building survey.
 
 ### Photorealistic pack
 

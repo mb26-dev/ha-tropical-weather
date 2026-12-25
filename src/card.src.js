@@ -4,7 +4,7 @@
  * A weather card built for the tropics: monsoon, heat, cyclones, thunderstorms,
  * tides and what the weather means for your day. MIT License.
  */
-const TWC_VERSION = "1.10.0";
+const TWC_VERSION = "1.11.0";
 
 /*__I18N__*/
 let LANG = "en";
@@ -218,6 +218,35 @@ const UNIT_WORDS = {
   dist: "km|กม\\.|គម|ກມ\\.|ကီလိုမီတာ|公里|किमी|কিমি|කි\\.මී\\.|கிமீ",
 };
 const toMs = (kmh) => (Number.isFinite(kmh) ? kmh / 3.6 : null);
+// dew point (Magnus formula, same constants as rhFromDew), °C from °C and %
+function dewPoint(ta, rh) {
+  if (!Number.isFinite(ta) || !Number.isFinite(rh) || rh <= 0 || rh > 100) return null;
+  const g = Math.log(rh / 100) + 17.625 * ta / (243.04 + ta);
+  return 243.04 * g / (17.625 - g);
+}
+// option indoor: list of rooms {name, temperature, humidity}; entity ids only, names as plain text
+function twcIndoorRooms(v) {
+  if (v === null || v === undefined || v === false || (Array.isArray(v) && !v.length)) return null;
+  if (!Array.isArray(v)) throw new Error("indoor: use a list of rooms, each with name, temperature and humidity");
+  const eid = (x) => typeof x === "string" && /^[a-z0-9_]+\.[a-z0-9_]+$/.test(x.trim());
+  return v.slice(0, 8).map((r, i) => {
+    if (!r || typeof r !== "object" || Array.isArray(r)) throw new Error(`indoor[${i}]: use name, temperature and humidity`);
+    if (!eid(r.temperature)) throw new Error(`indoor[${i}].temperature: set a temperature sensor`);
+    if (!eid(r.humidity)) throw new Error(`indoor[${i}].humidity: set a humidity sensor`);
+    const name = r.name === null || r.name === undefined || String(r.name).trim() === "" ? null : String(r.name).slice(0, 40);
+    return { name, temperature: r.temperature.trim(), humidity: r.humidity.trim() };
+  });
+}
+// mould risk of a room from the hours above the limit in the last 24 h (and 10 points above it)
+// high: 6 h or more above limit + 10, or 18 h or more above the limit; moderate: 6 h or more above the limit
+// or right now above limit + 10. Without history only the current value counts.
+function moldLevel(hAbove, hHigh, rhNow, lim) {
+  if (hAbove === null) return rhNow === null ? null : rhNow >= lim + 10 ? 1 : 0;
+  if (hHigh >= 6 || hAbove >= 18) return 2;
+  if (hAbove >= 6 || (rhNow !== null && rhNow >= lim + 10)) return 1;
+  return 0;
+}
+const MOLD_BANDS = [["uv.low", "#4caf50"], ["uv.moderate", "#ffc107"], ["uv.high", "#f44336"]];
 function rhFromDew(ta, td) { return Number.isFinite(ta) && Number.isFinite(td) ? clamp(100 * Math.exp(17.625 * td / (243.04 + td) - 17.625 * ta / (243.04 + ta)), 1, 100) : null; }
 
 // Heat stress bands adapted to the local climate: what is "extreme caution" in Europe is a normal day in the tropics.
@@ -391,6 +420,8 @@ const TWC_DEFAULTS = {
   activity: false,
   activity_max_wbgt: 28,
   units: "auto",
+  indoor: null,
+  indoor_mold_rh: 70,
 };
 
 class TropicalWeatherCard extends HTMLElement {
@@ -440,6 +471,10 @@ class TropicalWeatherCard extends HTMLElement {
     if (this._config.best_max_feels != null) { const v = num(this._config.best_max_feels); if (v === null) throw new Error("best_max_feels: use a number"); this._config.best_max_feels = v; }
     for (const k of ["beach_max_wave", "beach_max_uv", "best_max_uv", "flood_heavy_mm", "flood_very_heavy_mm", "activity_max_wbgt"]) { const v = num(this._config[k]); if (v === null || v <= 0) throw new Error(`${k}: use a positive number`); this._config[k] = v; }
     if (this._config.flood_very_heavy_mm <= this._config.flood_heavy_mm) throw new Error("flood_very_heavy_mm: must be above flood_heavy_mm");
+    this._config.indoor = twcIndoorRooms(this._config.indoor);
+    const mrh = num(this._config.indoor_mold_rh);
+    if (mrh === null || mrh < 50 || mrh > 95) throw new Error("indoor_mold_rh: use a humidity between 50 and 95 (%)");
+    this._config.indoor_mold_rh = mrh;
     const um = String(this._config.units == null ? "auto" : this._config.units).toLowerCase();
     if (!["auto", "metric", "imperial"].includes(um)) throw new Error("units: use auto, metric or imperial");
     this._config.units = um;
@@ -453,7 +488,7 @@ class TropicalWeatherCard extends HTMLElement {
     this._hass = hass;
     if (first || this._subscribedTo !== this._subKey()) this._subscribe();
     const c = this._config;
-    const ids = [...c.sources, c.temperature, c.humidity, c.tide, c.sun, c.sea_temperature, c.pressure, c.pressure_trend, c.lightning_distance, c.lightning_counter, c.lightning_azimuth, c.cyclone, c.wind_gust, c.observed_condition, c.rain_rate, c.illuminance, c.dengue, c.breeding, c.waves, c.nowcast, ...this._alertIds()].filter(Boolean);
+    const ids = [...c.sources, c.temperature, c.humidity, c.tide, c.sun, c.sea_temperature, c.pressure, c.pressure_trend, c.lightning_distance, c.lightning_counter, c.lightning_azimuth, c.cyclone, c.wind_gust, c.observed_condition, c.rain_rate, c.illuminance, c.dengue, c.breeding, c.waves, c.nowcast, ...this._alertIds(), ...(c.indoor || []).flatMap((r) => [r.temperature, r.humidity])].filter(Boolean);
     if (this._radarEl) this._radarEl.hass = hass;
     this._trackLightning(first);
     const key = ids.map((id) => { const s = hass.states[id]; return s ? s.last_updated + s.state : "x"; }).join("|");
@@ -1030,6 +1065,112 @@ class TropicalWeatherCard extends HTMLElement {
 
     const cls = ["", "", "", "", "", " five", " six", " seven", " eight"][tiles.length] || "";
     return `<div class="tiles ins-row${cls}">${tiles.join("")}</div>`;
+  }
+
+  // ---------- indoor: mould risk and "open the windows or run the AC?" ----------
+  // humidity history of the indoor rooms (last 24 h) as {id: [{t, v}]}; loaded in the background,
+  // refreshed every 10 minutes
+  _indoorHist() {
+    const ids = [...new Set((this._config.indoor || []).map((r) => r.humidity))];
+    if (!ids.length || !this._hass.callWS) return null;
+    const key = ids.join(","), c = this._ih;
+    if (c && c.key === key && (c.busy || Date.now() - c.at < 600000)) return c.res;
+    const entry = { key, at: Date.now(), busy: true, res: c && c.key === key ? c.res : null };
+    this._ih = entry;
+    const start = Date.now() - 24 * 3600000;
+    Promise.resolve()
+      .then(() => this._hass.callWS({ type: "history/history_during_period", start_time: new Date(start).toISOString(), entity_ids: ids, minimal_response: true, no_attributes: true, significant_changes_only: false }))
+      .then((h) => {
+        const res = {};
+        for (const id of ids) {
+          const rows = h && typeof h === "object" && Array.isArray(h[id]) ? h[id] : [];
+          res[id] = rows.map((x) => ({ t: Math.max((num(x && (x.lu ?? x.lc)) ?? 0) * 1000, start), v: num(x && x.s) })).filter((x) => Number.isFinite(x.t)).sort((a, b) => a.t - b.t);
+        }
+        entry.res = res;
+      })
+      .catch(() => { entry.res = entry.res || {}; })
+      .finally(() => { entry.busy = false; entry.at = Date.now(); if (this._ih === entry) this._render(); });
+    return entry.res;
+  }
+
+  // hours at or above `lim` and `lim + 10` in the last 24 h from the history (each reading holds until the next)
+  _moldHours(pts, lim) {
+    if (!pts || !pts.length) return null;
+    const now = Date.now();
+    let above = 0, high = 0, seen = false;
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i], end = i + 1 < pts.length ? pts[i + 1].t : now, dur = Math.max(0, end - p.t) / 3600000;
+      if (p.v === null || p.v < 0 || p.v > 100) continue;
+      seen = true;
+      if (p.v >= lim) above += dur;
+      if (p.v >= lim + 10) high += dur;
+    }
+    return seen ? { above, high } : null;
+  }
+
+  // tOut / rhOut: the outside values shown in the header (own sensors or the model), dpModel: dew point of the model
+  _indoorTile(tOut, rhOut, dpModel, measured) {
+    const rooms = this._config.indoor;
+    if (!rooms || !rooms.length) return "";
+    const lim = this._config.indoor_mold_rh, hist = this._indoorHist();
+    const data = rooms.map((r) => {
+      const t = this._num(r.temperature, "temp");
+      let rh = this._num(r.humidity);
+      if (rh !== null && (rh < 0 || rh > 100)) rh = null;
+      const st = this._state(r.humidity);
+      const name = r.name || (st && st.attributes && st.attributes.friendly_name) || r.humidity;
+      const mh = hist ? this._moldHours(hist[r.humidity], lim) : null;
+      const lvl = moldLevel(mh ? mh.above : null, mh ? mh.high : 0, rh, lim);
+      return { name, t, rh, td: dewPoint(t, rh), hi: heatIndex(t, rh), mh, lvl };
+    });
+    const ok = data.filter((d) => d.td !== null);
+    const mean = (k) => (ok.length ? ok.reduce((s, d) => s + d[k], 0) / ok.length : null);
+    const tdIn = mean("td"), hiIn = mean("hi");
+    const tdOut = measured && tOut !== null && rhOut !== null ? dewPoint(tOut, rhOut) : dpModel ?? dewPoint(tOut, rhOut);
+    const hiOut = heatIndex(tOut, rhOut);
+    // airing helps when the outside air is clearly drier (dew point 2 K or more below the inside) and does not
+    // feel hotter than inside; not in rain or thunder (fewer than half of the models expect rain)
+    const MARGIN = 2;
+    const opens = (td, hi, r) => tdIn !== null && td !== null && hi !== null && td <= tdIn - MARGIN && hi <= hiIn + 0.5 && (!r || (r.pp < 50 && !r.storm));
+    const now = Date.now();
+    const hrs = this._ahead(25).map((x) => {
+      const ta = num(x.temperature), rh = num(x.humidity) ?? rhFromDew(ta, num(x.dew_point));
+      return { t: Date.parse(x.datetime), td: num(x.dew_point) ?? dewPoint(ta, rh), hi: heatIndex(ta, rh), pp: this._ppAt(x), storm: String(x.condition).startsWith("lightning") };
+    });
+    const cur = hrs.find((r) => r.t <= now && now < r.t + 3600000);
+    const later = hrs.filter((r) => r.t > now);
+    let head, col, sub;
+    if (tdIn === null || tdOut === null) { head = "–"; col = "#888"; sub = "&nbsp;"; }
+    else if (opens(tdOut, hiOut, cur)) {
+      head = T("in_open"); col = "#4caf50";
+      const stop = later.find((r) => !opens(r.td, r.hi, r));
+      sub = stop ? T("in_until", { t: this._fmtTime(new Date(stop.t)) }) : later.length >= 12 ? T("in_long") : "&nbsp;";
+    } else {
+      const humid = tdOut > tdIn, hotter = hiOut !== null && hiOut > hiIn + 0.5;
+      const reason = humid ? T("in_humid") : hotter ? T("in_hotter") : null;
+      head = humid || hotter ? T("in_closed") : T("in_same");
+      col = humid || hotter ? "#ff9800" : "#9e9e9e";
+      const parts = [];
+      if (reason) parts.push(reason);
+      if (humid && data.some((d) => d.rh !== null && d.rh >= 60)) parts.push(T("in_ac"));
+      const wins = [];
+      for (const r of later) {
+        if (!opens(r.td, r.hi, r)) continue;
+        const w = wins[wins.length - 1];
+        if (w && r.t - w.end <= 3600000) w.end = r.t; else wins.push({ start: r.t, end: r.t });
+      }
+      if (wins[0]) parts.push(T("in_window", { t: `${this._hh(wins[0].start)}–${this._hh(wins[0].end + 3600000)}` }));
+      sub = parts.length ? parts.join(" · ") : "&nbsp;";
+    }
+    const dew = tdIn !== null && tdOut !== null ? `<span class="ts dgl">${T("in_dew", { o: this._deg(tdOut, 1), i: this._deg(tdIn, 1) })}</span>` : "";
+    const roomHtml = data.map((d) => {
+      const band = d.lvl === null ? null : MOLD_BANDS[d.lvl];
+      const hrsTxt = d.mh ? T("mold_hours", { h: Math.round(d.mh.above), p: Math.round(lim) }) : "";
+      return `<div class="room"><span class="rn">${esc(d.name)}</span><span class="rv">${this._deg(d.t, 1)} · ${d.rh === null ? "–" : Math.round(d.rh)} % · ${T("in_dp", { d: this._deg(d.td, 1) })}</span>`
+        + `<span class="rm"><i style="background:${band ? band[1] : "#888"}"></i>${T("mold")}: <b style="color:${band ? band[1] : "#888"}">${band ? T(band[0]) : "–"}</b></span>${hrsTxt ? `<span class="rh">${hrsTxt}</span>` : ""}</div>`;
+    }).join("");
+    return `<div class="tiles indoor-row"><div class="tile ins indoor"><span class="tl">${T("indoor")}</span><img class="tic" src="${TILE_ICONS.indoor || TILE_ICONS.best}" alt="">`
+      + `<b class="sm" style="color:${col}">${head}</b><span class="ts">${sub}</span>${dew}<div class="rooms">${roomHtml}</div></div></div>`;
   }
 
   // ---------- run / work outside: WBGT ----------
@@ -1837,6 +1978,7 @@ class TropicalWeatherCard extends HTMLElement {
       ${storm.until && storm.until > Date.now() ? `<div class="alert bolt">${this._icon("lightning", 30)}<span>${T("stay_inside", { t: this._fmtTime(new Date(storm.until)) })}</span></div>` : ""}
       ${((nc) => `<div class="rain ${nc && rain.cls === "ok" ? "info" : rain.cls}">${this._icon(nightIcon(nc && rain.cls === "ok" ? "rainy" : rain.icon, !sun.up), 30)}<span>${nc ? `<b class="nc">${nc}</b><br>` : ""}${rain.text}</span></div>`)(this._nowcast())}
       ${c.insights !== false ? this._insights(temp, ws) : ""}
+      ${c.indoor ? this._indoorTile(temp, hum, dp, locT !== null && locH !== null) : ""}
       ${this._tiles(tiles, { ws, wb, gust: this._gust(), sources: c.sources })}
       ${c.show_week !== false ? this._weekStrip(this._daily) : ""}
       <div class="tabs">${tabs.map(([k, l]) => `<button data-tab="${k}" class="${this._tab === k ? "on" : ""}">${l}</button>`).join("")}</div>
@@ -1946,6 +2088,14 @@ TropicalWeatherCard.styles = `
   .tile.ins .tl { padding-right: 44px; }
   .tile.ins .tic { position: absolute; top: 5px; right: 5px; width: 44px; height: 44px; pointer-events: none; filter: drop-shadow(0 1px 3px rgba(0,0,0,.5)); }
   .tile b.sm { font-size: 17px; }
+  .indoor-row { grid-template-columns: 1fr; }
+  .rooms { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin-top: 8px; }
+  .room { display: flex; flex-direction: column; gap: 1px; padding: 6px 8px; border-radius: 8px; background: rgba(255,255,255,.04); min-width: 0; }
+  .room .rn { font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .room .rv, .room .rh { font-size: 11px; opacity: .75; }
+  .room .rm { font-size: 11.5px; display: flex; align-items: center; gap: 5px; }
+  .room .rm i { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex: none; }
+  .room .rm b { font-size: 11.5px; font-weight: 600; }
   @container (max-width: 660px) { .ins-row.five { grid-template-columns: repeat(3, minmax(0, 1fr)); } .ins-row.five .tile:last-child { grid-column: span 2; } }
   @container (max-width: 660px) { .ins-row.seven, .ins-row.eight { grid-template-columns: repeat(3, minmax(0, 1fr)); } .ins-row.seven .tile:last-child { grid-column: span 3; } .ins-row.eight .tile:last-child { grid-column: span 2; } }
   @container (max-width: 520px) { .ins-row, .ins-row.five, .ins-row.six, .ins-row.seven, .ins-row.eight { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ins-row.seven .tile:last-child { grid-column: span 2; } .ins-row.eight .tile:last-child { grid-column: auto; } }
@@ -2104,11 +2254,16 @@ class TropicalWeatherCardEditor extends HTMLElement {
     d.alerts = al.filter((a) => a !== "auto");
     if (typeof d.alert_areas === "string") d.alert_areas = [d.alert_areas];
     if (typeof d.sources === "string") d.sources = [d.sources];
+    // indoor rooms as flat fields _in<i>_name / _temperature / _humidity (the first ED_ROOMS rooms)
+    const rooms = Array.isArray(cfg.indoor) ? cfg.indoor : [];
+    rooms.slice(0, ED_ROOMS).forEach((r, i) => { if (r && typeof r === "object") for (const f of ["name", "temperature", "humidity"]) d[`_in${i}_${f}`] = r[f] ?? undefined; });
+    delete d.indoor;
     return d;
   }
 
   _entity(name, filter) {
-    const cur = this._config && this._config[name];
+    const rm = /^_in(\d)_(\w+)$/.exec(name);
+    const cur = rm ? ((this._config && this._config.indoor) || [])[+rm[1]]?.[rm[2]] : this._config && this._config[name];
     const ids = Array.isArray(cur) ? cur : cur ? [cur] : [];
     const st = this._hass ? this._hass.states : {};
     const fits = (id) => {
@@ -2118,6 +2273,17 @@ class TropicalWeatherCardEditor extends HTMLElement {
     };
     const sel = filter && ids.every(fits) ? { filter } : {};
     return { name, selector: { entity: sel } };
+  }
+
+  // room slots: the rooms set plus one empty slot, at most ED_ROOMS
+  _roomFields() {
+    const n = Math.min(ED_ROOMS, (Array.isArray(this._config.indoor) ? this._config.indoor.length : 0) + 1);
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const t = this._entity(`_in${i}_temperature`, edDc("temperature")), h = this._entity(`_in${i}_humidity`, edDc("humidity"));
+      out.push({ type: "grid", name: "", flatten: true, schema: [{ name: `_in${i}_name`, selector: { text: {} } }, t, h] });
+    }
+    return out;
   }
 
   _schema() {
@@ -2173,6 +2339,10 @@ class TropicalWeatherCardEditor extends HTMLElement {
         bool("activity"),
         num("activity_max_wbgt", { min: 20, max: 35, step: 0.5, unit_of_measurement: "°C" }),
       ]),
+      sec("sec_indoor", "mdi:home-thermometer-outline", [
+        ...this._roomFields(),
+        num("indoor_mold_rh", { min: 50, max: 95, step: 1, unit_of_measurement: "%" }),
+      ]),
       sec("sec_sea", "mdi:waves", [
         this._entity("sea_temperature", ED_SENSOR),
         this._entity("tide", ED_SENSOR),
@@ -2209,8 +2379,12 @@ class TropicalWeatherCardEditor extends HTMLElement {
       const style = document.createElement("style");
       style.textContent = ".twc-note{margin:12px 4px 4px;color:var(--secondary-text-color);font-size:13px;line-height:1.4}";
       this._form = document.createElement("ha-form");
-      this._form.computeLabel = (s) => this._label(s.name === "_alerts_auto" ? "alerts_auto" : s.name);
-      this._form.computeHelper = (s) => this._help(s.name === "_alerts_auto" ? "alerts_auto" : s.name);
+      this._form.computeLabel = (s) => {
+        const rm = /^_in(\d)_(\w+)$/.exec(s.name || "");
+        if (rm) return `${this._label("room")} ${+rm[1] + 1} · ${this._label(rm[2])}`;
+        return this._label(s.name === "_alerts_auto" ? "alerts_auto" : s.name);
+      };
+      this._form.computeHelper = (s) => (/^_in0_name$/.test(s.name || "") ? this._help("room") : /^_in\d_/.test(s.name || "") ? undefined : this._help(s.name === "_alerts_auto" ? "alerts_auto" : s.name));
       this._form.addEventListener("value-changed", (ev) => this._changed(ev));
       this._note = document.createElement("p");
       this._note.className = "twc-note";
@@ -2243,6 +2417,22 @@ class TropicalWeatherCardEditor extends HTMLElement {
     const prev = before.alerts == null ? [] : Array.isArray(before.alerts) ? before.alerts : [before.alerts];
     if (!alerts.length) delete out.alerts;
     else if (JSON.stringify(alerts) !== JSON.stringify(prev)) out.alerts = alerts;
+    // rooms from the slots; a slot with neither sensor is dropped, rooms beyond the slots stay as they are
+    const oldRooms = Array.isArray(before.indoor) ? before.indoor : [];
+    const rooms = [];
+    for (let i = 0; i < ED_ROOMS; i++) {
+      const g = (f) => { const x = v[`_in${i}_${f}`]; return empty(x) ? null : x; };
+      const r = { name: g("name"), temperature: g("temperature"), humidity: g("humidity") };
+      if (!r.temperature && !r.humidity) continue;
+      const o = {};
+      if (r.name) o.name = r.name;
+      o.temperature = r.temperature || "";
+      o.humidity = r.humidity || "";
+      rooms.push(o);
+    }
+    rooms.push(...oldRooms.slice(ED_ROOMS));
+    if (!rooms.length) delete out.indoor;
+    else if (JSON.stringify(rooms) !== JSON.stringify(oldRooms)) out.indoor = rooms;
     if (JSON.stringify(out) === JSON.stringify(before)) return;
     this._config = out;
     this._emitted = JSON.stringify(out);
@@ -2254,9 +2444,11 @@ class TropicalWeatherCardEditor extends HTMLElement {
 const ED_FIELDS = ["weather", "name", "sources", "sun", "language", "climate", "units",
   "temperature", "humidity", "pressure", "pressure_trend", "elevation", "pressure_offset", "solar_radiation", "rain_rate", "illuminance", "illuminance_factor", "illuminance_max", "observed_condition", "wind_gust",
   "insights", "best_max_feels", "best_max_uv", "breeding", "dengue", "beach", "waves", "beach_max_wave", "beach_max_uv", "nowcast", "flood", "flood_heavy_mm", "flood_very_heavy_mm", "activity", "activity_max_wbgt",
+  "indoor_mold_rh",
   "sea_temperature", "tide", "lightning_distance", "lightning_counter", "lightning_azimuth", "lightning_alert_km", "cyclone", "cyclone_alert_km",
   "alert_areas", "alert_min_severity", "alert_max_age",
   "show_week", "show_hours", "show_hours_compact", "asset_path", "tropical_mode", "rain_consensus", "glow"];
+const ED_ROOMS = 4;
 const ED_DEFAULT_KEYS = ED_FIELDS.filter((k) => TWC_DEFAULTS[k] !== null && TWC_DEFAULTS[k] !== undefined);
 if (!customElements.get("tropical-weather-card-editor")) customElements.define("tropical-weather-card-editor", TropicalWeatherCardEditor);
 
