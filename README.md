@@ -8,7 +8,7 @@ Monsoon downpours · heat stress · thunderstorms · cyclones · tides · and wh
 <p align="center">
   <a href="https://github.com/hacs/integration"><img src="https://img.shields.io/badge/HACS-Default-41BDF5.svg" alt="HACS Default"></a>
   <img src="https://img.shields.io/badge/Home%20Assistant-2024.1%2B-03a9f4" alt="Home Assistant 2024.1+">
-  <a href="https://github.com/mb26-dev/ha-tropical-weather/releases"><img src="https://raw.githubusercontent.com/mb26-dev/ha-tropical-weather/main/.github/badge-release.svg?v=1.10.0" alt="Release v1.10.0"></a>
+  <a href="https://github.com/mb26-dev/ha-tropical-weather/releases"><img src="https://raw.githubusercontent.com/mb26-dev/ha-tropical-weather/main/.github/badge-release.svg?v=1.11.0" alt="Release v1.11.0"></a>
   <img src="https://img.shields.io/badge/languages-19-d4af37" alt="19 languages">
   <a href="https://ko-fi.com/mb26dev"><img src="https://img.shields.io/badge/Ko--fi-Buy%20me%20a%20coffee-FF5E5B?logo=ko-fi&logoColor=white" alt="Buy me a coffee on Ko-fi"></a>
 </p>
@@ -50,6 +50,12 @@ Most weather cards are made for four seasons. In the tropics the questions are d
     <td colspan="3" align="center">
       <img src="https://raw.githubusercontent.com/mb26-dev/ha-tropical-weather/main/images/run-work-outside.png" alt="Day planner with the run / work outside tile" width="70%"><br>
       <sub><b>Run / work outside</b> – WBGT in the sun right now and the next window below your limit (new in 1.10.0).</sub>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="3" align="center">
+      <img src="https://raw.githubusercontent.com/mb26-dev/ha-tropical-weather/main/images/indoor.png" alt="Indoor tile with airing advice and mould risk per room" width="70%"><br>
+      <sub><b>Indoor</b> – open the windows or keep them closed, from the dew point inside and outside, and the mould risk of each room (new in 1.11.0).</sub>
     </td>
   </tr>
   <tr>
