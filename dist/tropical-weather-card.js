@@ -1561,7 +1561,7 @@ class TropicalWeatherCard extends HTMLElement {
     const roomHtml = data.map((d) => {
       const band = d.lvl === null ? null : MOLD_BANDS[d.lvl];
       const hrsTxt = d.mh ? T("mold_hours", { h: Math.round(d.mh.above), p: Math.round(lim) }) : "";
-      return `<div class="room"><span class="rn">${esc(d.name)}</span><span class="rv">${this._deg(d.t, 1)} · ${d.rh === null ? "–" : Math.round(d.rh)} % · ${T("in_dp", { d: this._deg(d.td, 1) })}</span>`
+      return `<div class="room"><span class="rn">${esc(d.name)}</span><span class="rv">${this._deg(d.t, 1)} · ${d.rh === null ? "–" : Math.round(d.rh)} %</span><span class="rv">${T("in_dp", { d: this._deg(d.td, 1) })}</span>`
         + `<span class="rm"><i style="background:${band ? band[1] : "#888"}"></i>${T("mold")}: <b style="color:${band ? band[1] : "#888"}">${band ? T(band[0]) : "–"}</b></span>${hrsTxt ? `<span class="rh">${hrsTxt}</span>` : ""}</div>`;
     }).join("");
     return `<div class="tiles indoor-row"><div class="tile ins indoor"><span class="tl">${T("indoor")}</span><img class="tic" src="${TILE_ICONS.indoor || TILE_ICONS.best}" alt="">`
@@ -2484,7 +2484,7 @@ TropicalWeatherCard.styles = `
   .tile.ins .tic { position: absolute; top: 5px; right: 5px; width: 44px; height: 44px; pointer-events: none; filter: drop-shadow(0 1px 3px rgba(0,0,0,.5)); }
   .tile b.sm { font-size: 17px; }
   .indoor-row { grid-template-columns: 1fr; }
-  .rooms { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin-top: 8px; }
+  .rooms { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 6px; margin-top: 8px; }
   .room { display: flex; flex-direction: column; gap: 1px; padding: 6px 8px; border-radius: 8px; background: rgba(255,255,255,.04); min-width: 0; }
   .room .rn { font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .room .rv, .room .rh { font-size: 11px; opacity: .75; }
