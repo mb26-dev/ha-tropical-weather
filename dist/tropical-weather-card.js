@@ -1035,8 +1035,8 @@ class TropicalWeatherCard extends HTMLElement {
   // where the condition shown in the hero comes from
   _srcLine(obs) {
     if (!obs) return esc(T("src_model"));
-    if (obs.src === "gauge") return `<span class="gold">●</span> ${esc(T("src_gauge"))} · ${this._fv("rain", obs.val, this._u.rain === "in" ? 2 : 1)} ${this._u.rain}/h`;
-    if (obs.src === "light") return `<span class="gold">●</span> ${esc(T("src_light"))} · ${obs.val >= 1000 ? Math.round(obs.val / 1000) + " klx" : Math.round(obs.val) + " lx"}`;
+    if (obs.src === "gauge") return `<span class="gold">●</span> ${esc(T("src_gauge"))} · ${this._fv("rain", obs.val, this._u.rain === "in" ? 2 : 1)}&nbsp;${this._u.rain}/h`;
+    if (obs.src === "light") return `<span class="gold">●</span> ${esc(T("src_light"))} · ${obs.val >= 1000 ? Math.round(obs.val / 1000) + "&nbsp;klx" : Math.round(obs.val) + "&nbsp;lx"}`;
     return `<span class="gold">●</span> ${esc(T("src_camera"))}`;
   }
 
@@ -2391,7 +2391,11 @@ TropicalWeatherCard.styles = `
   .hero { position: relative; height: 244px; }
   .skyhost, .sky { position: absolute; inset: 0; width: 100%; height: 100%; }
   .skyhost { background-size: cover; background-position: center; background-repeat: no-repeat; }
-  .htop, .hbot { position: absolute; left: 18px; right: 18px; display: flex; justify-content: space-between; text-shadow: 0 1px 6px rgba(0,0,0,.55); }
+  .htop, .hbot { position: absolute; left: 18px; right: 18px; display: flex; justify-content: space-between; text-shadow: 0 1px 2px rgba(0,0,0,.65), 0 1px 7px rgba(0,0,0,.55); }
+  /* soft dark patch behind each text block: keeps the text readable on bright clouds in every scene */
+  .hl > div, .sunbox, .hmeta { position: relative; z-index: 0; }
+  .hl > div::before, .sunbox::before, .hmeta::before { content: ""; position: absolute; z-index: -1; inset: -14px -20px; border-radius: 36px;
+    background: rgba(10,16,32,.56); filter: blur(18px); pointer-events: none; }
   .htop { top: 14px; align-items: flex-start; }
   .hbot { bottom: 26px; align-items: flex-end; }
   .hl { display: flex; align-items: center; gap: 10px; }
@@ -2401,7 +2405,7 @@ TropicalWeatherCard.styles = `
   .place { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--gold); font-weight: 600; }
   .cond { font-size: 22px; font-weight: 500; margin-top: 2px; }
   .sunbox { text-align: right; font-size: 13px; font-weight: 600; }
-  .sunbox span { font-weight: 400; opacity: .8; font-size: 12px; }
+  .sunbox span { font-weight: 400; opacity: .95; font-size: 12px; }
   .temp { font-size: 64px; font-weight: 300; line-height: 1; letter-spacing: -2px; }
   .temp sup { font-size: 20px; vertical-align: top; margin-left: 4px; letter-spacing: 0; opacity: .8; }
   .hmeta { text-align: right; font-size: 13px; line-height: 1.6; }
@@ -2496,12 +2500,12 @@ TropicalWeatherCard.styles = `
   @container (max-width: 520px) { .ins-row, .ins-row.five, .ins-row.six, .ins-row.seven, .ins-row.eight { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ins-row.seven .tile:last-child { grid-column: span 2; } .ins-row.eight .tile:last-child { grid-column: auto; } }
   .content > :first-child { margin-top: -18px; position: relative; z-index: 2; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); background-color: rgba(20,24,32,.72); }
   .rng { display: flex; align-items: center; gap: 6px; justify-content: flex-end; font-size: 12px; margin-top: 3px; }
-  .rng span { opacity: .8; }
+  .rng span { opacity: .95; }
   .rng i { position: relative; width: 74px; height: 5px; border-radius: 3px; background: linear-gradient(90deg, #4fc3f7, #ffca28, #ff7043); }
   .rng b { position: absolute; top: 50%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px rgba(20,20,22,.8), 0 0 6px rgba(255,255,255,.7); }
   .msr { font-size: 11px; color: var(--gold); margin-top: 2px; }
-  .fb { font-size: 11px; opacity: .75; margin-top: 2px; }
-  .osrc { font-size: 11px; opacity: .7; margin-top: 2px; }
+  .fb { font-size: 11px; opacity: .92; margin-top: 2px; }
+  .osrc { font-size: 11px; opacity: .92; margin-top: 2px; }
   .osrc .gold { font-size: 8px; vertical-align: middle; }
   .hhum { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
   .hhum b { font-weight: 600; }
