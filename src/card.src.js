@@ -4,7 +4,7 @@
  * A weather card built for the tropics: monsoon, heat, cyclones, thunderstorms,
  * tides and what the weather means for your day. MIT License.
  */
-const TWC_VERSION = "1.11.0";
+const TWC_VERSION = "1.12.0";
 
 /*__I18N__*/
 let LANG = "en";
@@ -164,6 +164,20 @@ const wind2m = (u10) => (Number.isFinite(u10) ? u10 * Math.pow(0.2, 0.15) : null
 // 39(3):556-572) and ISO 7243 (reference value 28 °C for acclimatised people at moderate work)
 const WBGT_BANDS = [[26, "wb_low", "#4caf50"], [28, "wb_caution", "#ffc107"], [30, "wb_high", "#ff9800"], [Infinity, "wb_extreme", "#f44336"]];
 function wbgtBand(v) { return v === null || !Number.isFinite(v) ? null : WBGT_BANDS.find((b) => v < b[0]); }
+
+// ---------- air quality ----------
+// US EPA AQI categories [highest AQI of the band, text, colour]
+const AQI_BANDS = [[50, "aq_good", "#4caf50"], [100, "aq_moderate", "#fdd835"], [150, "aq_usg", "#ff9800"], [200, "aq_unhealthy", "#f44336"], [300, "aq_very", "#ab47bc"], [Infinity, "aq_hazardous", "#c62855"]];
+// PM2.5 breakpoints of the US EPA 2024 revision (ug/m3 -> AQI): [C low, C high, I low, I high]
+const PM25_BP = [[0, 9.0, 0, 50], [9.1, 35.4, 51, 100], [35.5, 55.4, 101, 150], [55.5, 125.4, 151, 200], [125.5, 225.4, 201, 300], [225.5, 325.4, 301, 500]];
+function pm25Aqi(c) {
+  if (c === null || c === undefined || !Number.isFinite(c) || c < 0) return null;
+  const x = Math.floor(c * 10 + 1e-9) / 10; // EPA truncates the concentration to one decimal
+  for (const [cl, ch, il, ih] of PM25_BP) if (x <= ch) return Math.round(((ih - il) / (ch - cl)) * (Math.max(x, cl) - cl) + il);
+  return 500; // beyond the index
+}
+// index into AQI_BANDS, null when there is no usable value
+function aqiLevel(v) { return v === null || v === undefined || !Number.isFinite(v) || v < 0 ? null : AQI_BANDS.findIndex((b) => v <= b[0]); }
 // ---------- units ----------
 // Everything the card computes with is metric: °C, km/h, hPa, mm (rain rates mm/h), km, m.
 // Values are converted on the way in from the unit the entity reports (unit_of_measurement, or the
@@ -422,6 +436,8 @@ const TWC_DEFAULTS = {
   units: "auto",
   indoor: null,
   indoor_mold_rh: 70,
+  air_quality: null,
+  pm25: null,
 };
 
 class TropicalWeatherCard extends HTMLElement {
@@ -488,7 +504,7 @@ class TropicalWeatherCard extends HTMLElement {
     this._hass = hass;
     if (first || this._subscribedTo !== this._subKey()) this._subscribe();
     const c = this._config;
-    const ids = [...c.sources, c.temperature, c.humidity, c.tide, c.sun, c.sea_temperature, c.pressure, c.pressure_trend, c.lightning_distance, c.lightning_counter, c.lightning_azimuth, c.cyclone, c.wind_gust, c.observed_condition, c.rain_rate, c.illuminance, c.dengue, c.breeding, c.waves, c.nowcast, ...this._alertIds(), ...(c.indoor || []).flatMap((r) => [r.temperature, r.humidity])].filter(Boolean);
+    const ids = [...c.sources, c.temperature, c.humidity, c.tide, c.sun, c.sea_temperature, c.pressure, c.pressure_trend, c.lightning_distance, c.lightning_counter, c.lightning_azimuth, c.cyclone, c.wind_gust, c.observed_condition, c.rain_rate, c.illuminance, c.dengue, c.breeding, c.waves, c.nowcast, c.air_quality, c.pm25, ...this._alertIds(), ...(c.indoor || []).flatMap((r) => [r.temperature, r.humidity])].filter(Boolean);
     if (this._radarEl) this._radarEl.hass = hass;
     this._trackLightning(first);
     const key = ids.map((id) => { const s = hass.states[id]; return s ? s.last_updated + s.state : "x"; }).join("|");
@@ -1004,9 +1020,12 @@ class TropicalWeatherCard extends HTMLElement {
     const cap = (x) => String(x).charAt(0).toUpperCase() + String(x).slice(1);
     const dayOf = (w) => cap(dayKey(w.start) === today ? T("today") : T("tomorrow"));
     const span = (w) => `${w.start <= Date.now() ? T("now") : this._hh(w.start)}–${this._hh(w.end + 3600000)}`;
-    const w1 = wins[0], w2 = wins[1];
-    const bestSub = w1 ? dayOf(w1) + (w2 ? ` · + ${dayOf(w2) !== dayOf(w1) ? dayOf(w2) + " " : ""}${span(w2)}` : "") : T("none_today");
-    tiles.push(`<div class="tile ins"><span class="tl">${T("best_time")}</span><img class="tic" src="${TILE_ICONS.best}" alt=""><b class="sm">${w1 ? span(w1) : "–"}</b><span class="ts">${bestSub}</span></div>`);
+    // air quality (optional sensors): from "Unhealthy" on there is no good window, "Unhealthy for sensitive groups" adds a note
+    const air = this._air();
+    const airBad = !!air && air.lvl !== null && air.lvl >= 3, airSens = !!air && air.lvl === 2;
+    const w1 = airBad ? null : wins[0], w2 = airBad ? null : wins[1];
+    const bestSub = airBad ? T("aq_bad") : w1 ? dayOf(w1) + (w2 ? ` · + ${dayOf(w2) !== dayOf(w1) ? dayOf(w2) + " " : ""}${span(w2)}` : "") : T("none_today");
+    tiles.push(`<div class="tile ins"><span class="tl">${T("best_time")}</span><img class="tic" src="${TILE_ICONS.best}" alt=""><b class="sm">${w1 ? span(w1) : "–"}</b><span class="ts">${bestSub}</span>${airSens ? `<span class="ts dgl aqn">${T("aq_sensitive")}</span>` : ""}</div>`);
 
     // 3) laundry: daylight hours (sun > 12 deg) without rain from now, or tomorrow when it is dark
     const isDay = (r) => r.elev > 12;
@@ -1061,7 +1080,10 @@ class TropicalWeatherCard extends HTMLElement {
     if (this._config.flood) tiles.push(this._floodTile());
 
     // 7) run / work outside (opt-in): WBGT in the sun now and the next window below the limit
-    if (this._config.activity) tiles.push(this._activityTile(h, rows, dayKey, today, cap));
+    if (this._config.activity) tiles.push(this._activityTile(h, rows, dayKey, today, cap, air));
+
+    // 8) air quality (opt-in): AQI and / or PM2.5 sensor, US EPA category, 3 h trend, haze note
+    if (air) tiles.push(this._airTile(air));
 
     const cls = ["", "", "", "", "", " five", " six", " seven", " eight"][tiles.length] || "";
     return `<div class="tiles ins-row${cls}">${tiles.join("")}</div>`;
@@ -1140,7 +1162,10 @@ class TropicalWeatherCard extends HTMLElement {
     const cur = hrs.find((r) => r.t <= now && now < r.t + 3600000);
     const later = hrs.filter((r) => r.t > now);
     let head, col, sub;
+    // smoke or haze outside (air sensors): windows stay closed, whatever the dew point says
+    const air = this._air(), airPoor = !!air && (air.haze || (air.lvl !== null && air.lvl >= 2));
     if (tdIn === null || tdOut === null) { head = "–"; col = "#888"; sub = "&nbsp;"; }
+    else if (airPoor) { head = T("in_closed"); col = "#ff9800"; sub = air.haze ? T("aq_haze") : T("in_air"); }
     else if (opens(tdOut, hiOut, cur)) {
       head = T("in_open"); col = "#4caf50";
       const stop = later.find((r) => !opens(r.td, r.hi, r));
@@ -1197,7 +1222,7 @@ class TropicalWeatherCard extends HTMLElement {
     });
   }
 
-  _activityTile(h, rows, dayKey, today, cap) {
+  _activityTile(h, rows, dayKey, today, cap, air) {
     const lim = this._config.activity_max_wbgt, now = Date.now();
     const wb = this._wbgtHours(h);
     const cur = wb.find((r) => r.cur) || wb[0];
@@ -1213,12 +1238,60 @@ class TropicalWeatherCard extends HTMLElement {
     });
     const wins = [];
     for (const r of good) { const w = wins[wins.length - 1]; if (w && r.t - w.end <= 3600000) w.end = r.t; else wins.push({ start: r.t, end: r.t }); }
-    const w1 = wins[0];
+    const airBad = !!air && air.lvl !== null && air.lvl >= 3, airSens = !!air && air.lvl === 2;
+    const w1 = airBad ? null : wins[0];
     const span = (w) => `${w.start <= now ? T("now") : this._hh(w.start)}–${this._hh(w.end + 3600000)}`;
     const win = w1 ? `${cap(dayKey(w1.start) === today ? T("today") : T("tomorrow"))} ${span(w1)}` : T("none_today");
+    const airNote = airBad ? T("aq_bad") : airSens ? T("aq_sensitive") : "";
     const sub = band ? T(band[1]) : "&nbsp;";
     const tip = ` title="${esc(T("wb_under", { w: limTxt }))}"`;
-    return `<div class="tile ins act"${tip}><span class="tl">${T("activity")}</span><img class="tic" src="${TILE_ICONS.activity || TILE_ICONS.best}" alt=""><b class="sm" style="color:${band ? band[2] : "#888"}">${v === null ? "–" : show(v)}</b><span class="ts">${sub}</span><span class="ts dgl">${T("wb_under", { w: limTxt })}: ${win}</span></div>`;
+    return `<div class="tile ins act"${tip}><span class="tl">${T("activity")}</span><img class="tic" src="${TILE_ICONS.activity || TILE_ICONS.best}" alt=""><b class="sm" style="color:${band ? band[2] : "#888"}">${v === null ? "–" : show(v)}</b><span class="ts">${sub}</span><span class="ts dgl">${T("wb_under", { w: limTxt })}: ${win}</span>${airNote ? `<span class="ts dgl aqn">${airNote}</span>` : ""}</div>`;
+  }
+
+  // ---------- air quality / haze ----------
+  // current air from the optional sensors: aqi (any AQI sensor, read as US EPA scale), pm (PM2.5 in ug/m3),
+  // lvl = worst US EPA category of both, trend over the last 3 h, haze = particles high and the view hazy
+  _air() {
+    const c = this._config;
+    if (!c.air_quality && !c.pm25) return null;
+    const rd = (id, max) => { const v = this._num(id); return v !== null && v >= 0 && v <= max ? v : null; };
+    const aqi = rd(c.air_quality, 1000);
+    let pm = rd(c.pm25, 5000);
+    if (pm !== null) { const st = this._state(c.pm25); if (/^mg\s*\/\s*m/i.test(String(st && st.attributes && st.attributes.unit_of_measurement || ""))) pm *= 1000; }
+    const pmAqi = pm25Aqi(pm);
+    const lv = [aqiLevel(aqi), aqiLevel(pmAqi)].filter((x) => x !== null);
+    const lvl = lv.length ? Math.max(...lv) : null;
+    // trend: the main value (AQI sensor, else PM2.5 as AQI) now against 3 h ago; 10 AQI points count as a change
+    const byAqi = aqi !== null, id = byAqi ? c.air_quality : c.pm25, now = byAqi ? aqi : pmAqi;
+    let trend = null;
+    if (now !== null && this._hass.callApi) {
+      const pts = this._history(id, 180);
+      const first = pts && pts.length ? pts[0].v : null;
+      const unitK = !byAqi && /^mg/i.test(String((this._state(id) || { attributes: {} }).attributes.unit_of_measurement || "")) ? 1000 : 1;
+      const then = first === null ? null : byAqi ? (first >= 0 && first <= 1000 ? first : null) : pm25Aqi(first * unitK);
+      if (then !== null) trend = now - then >= 10 ? "rising" : then - now >= 10 ? "falling" : "steady";
+    }
+    // haze: PM2.5 in "Unhealthy for sensitive groups" or worse (or the AQI there when only an AQI is set)
+    // and the weather reports fog / haze or visibility of 5 km or less
+    const wid = this._activeWeather(), wst = this._state(wid);
+    const cond = String(wst ? wst.state : "").toLowerCase();
+    const vis = num(this._wx(wid).visibility);
+    const dirty = pmAqi !== null ? pmAqi >= 101 : aqi !== null && aqi >= 101;
+    const haze = dirty && (/^(fog|hazy|haze|smoke|smoky|dust)$/.test(cond) || (vis !== null && vis >= 0 && vis <= 5));
+    return { aqi, pm, pmAqi, lvl, trend, haze };
+  }
+
+  _airTile(a) {
+    const band = a.lvl === null ? null : AQI_BANDS[a.lvl];
+    const col = band ? band[2] : "#888";
+    const head = a.aqi !== null ? `AQI ${Math.round(a.aqi)}` : a.pm !== null ? `${a.pm < 100 ? a.pm.toFixed(1) : Math.round(a.pm)}&nbsp;µg/m³` : "–";
+    const lines = [];
+    if (a.aqi !== null && a.pm !== null) lines.push(`PM2.5 ${a.pm < 100 ? a.pm.toFixed(1) : Math.round(a.pm)}&nbsp;µg/m³`);
+    else if (a.aqi === null && a.pmAqi !== null) lines.push(`AQI ${a.pmAqi}`);
+    if (a.trend) lines.push(`${{ rising: "↑", falling: "↓", steady: "→" }[a.trend]} ${T("trend." + a.trend)} · 3 h`);
+    const tip = band ? ` title="${esc(T(band[1]))}"` : "";
+    return `<div class="tile ins air"${tip}><span class="tl">${T("air")}</span><img class="tic" src="${TILE_ICONS.air || TILE_ICONS.best}" alt=""><b class="sm" style="color:${col}">${head}</b><span class="ts">${band ? T(band[1]) : "&nbsp;"}</span>`
+      + `${lines.length ? `<span class="ts dgl">${lines.join(" · ")}</span>` : ""}${a.haze ? `<span class="ts dgl aqh">${T("aq_haze")}</span>` : ""}</div>`;
   }
 
   // ---------- heavy rain / flood risk ----------
@@ -2116,6 +2189,8 @@ TropicalWeatherCard.styles = `
   .hhum b { font-weight: 600; }
   .hhum .gold { font-size: 9px; }
   .tile .dgl { display: block; margin-top: 3px; font-size: 11px; opacity: 1; }
+  .tile .aqn { color: #ffb74d; }
+  .tile .aqh { color: #ffb74d; font-weight: 600; }
   .cond .odot { font-size: 10px; vertical-align: middle; }
   .temp .tdot { font-size: 9px; vertical-align: top; margin-left: 3px; opacity: 1; }
   .wg { flex: 1 1 auto; min-width: 0; align-self: stretch; display: flex; flex-direction: column; justify-content: flex-end; padding: 0 4px; }
@@ -2342,6 +2417,8 @@ class TropicalWeatherCardEditor extends HTMLElement {
         num("flood_very_heavy_mm", { min: 1, step: 1, unit_of_measurement: "mm" }),
         bool("activity"),
         num("activity_max_wbgt", { min: 20, max: 35, step: 0.5, unit_of_measurement: "°C" }),
+        this._entity("air_quality", ED_SENSOR),
+        this._entity("pm25", ED_SENSOR),
       ]),
       sec("sec_indoor", "mdi:home-thermometer-outline", [
         ...this._roomFields(),
@@ -2447,7 +2524,7 @@ class TropicalWeatherCardEditor extends HTMLElement {
 
 const ED_FIELDS = ["weather", "name", "sources", "sun", "language", "climate", "units",
   "temperature", "humidity", "pressure", "pressure_trend", "elevation", "pressure_offset", "solar_radiation", "rain_rate", "illuminance", "illuminance_factor", "illuminance_max", "observed_condition", "wind_gust",
-  "insights", "best_max_feels", "best_max_uv", "breeding", "dengue", "beach", "waves", "beach_max_wave", "beach_max_uv", "nowcast", "flood", "flood_heavy_mm", "flood_very_heavy_mm", "activity", "activity_max_wbgt",
+  "insights", "best_max_feels", "best_max_uv", "breeding", "dengue", "beach", "waves", "beach_max_wave", "beach_max_uv", "nowcast", "flood", "flood_heavy_mm", "flood_very_heavy_mm", "activity", "activity_max_wbgt", "air_quality", "pm25",
   "indoor_mold_rh",
   "sea_temperature", "tide", "lightning_distance", "lightning_counter", "lightning_azimuth", "lightning_alert_km", "cyclone", "cyclone_alert_km",
   "alert_areas", "alert_min_severity", "alert_max_age",

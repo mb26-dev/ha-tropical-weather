@@ -8,7 +8,7 @@ Monsoon downpours · heat stress · thunderstorms · cyclones · tides · and wh
 <p align="center">
   <a href="https://github.com/hacs/integration"><img src="https://img.shields.io/badge/HACS-Default-41BDF5.svg" alt="HACS Default"></a>
   <img src="https://img.shields.io/badge/Home%20Assistant-2024.1%2B-03a9f4" alt="Home Assistant 2024.1+">
-  <a href="https://github.com/mb26-dev/ha-tropical-weather/releases"><img src="https://raw.githubusercontent.com/mb26-dev/ha-tropical-weather/main/.github/badge-release.svg?v=1.11.0" alt="Release v1.11.0"></a>
+  <a href="https://github.com/mb26-dev/ha-tropical-weather/releases"><img src="https://raw.githubusercontent.com/mb26-dev/ha-tropical-weather/main/.github/badge-release.svg?v=1.12.0" alt="Release v1.12.0"></a>
   <img src="https://img.shields.io/badge/languages-19-d4af37" alt="19 languages">
   <a href="https://ko-fi.com/mb26dev"><img src="https://img.shields.io/badge/Ko--fi-Buy%20me%20a%20coffee-FF5E5B?logo=ko-fi&logoColor=white" alt="Buy me a coffee on Ko-fi"></a>
 </p>
@@ -60,6 +60,12 @@ Most weather cards are made for four seasons. In the tropics the questions are d
   </tr>
   <tr>
     <td colspan="3" align="center">
+      <img src="https://raw.githubusercontent.com/mb26-dev/ha-tropical-weather/main/images/air-quality.png" alt="Day planner with the air quality tile" width="70%"><br>
+      <sub><b>Air quality</b> – AQI or PM2.5 with the US EPA category, the 3 h trend and a haze note; poor air shortens the best time outside (new in 1.12.0).</sub>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="3" align="center">
       <img src="https://raw.githubusercontent.com/mb26-dev/ha-tropical-weather/main/images/storm.jpg" alt="Thunderstorm approaching banner" width="70%"><br>
       <sub><b>Thunderstorm tracking</b> – the card follows the strikes and tells you when the storm will be overhead.</sub>
     </td>
@@ -85,6 +91,7 @@ Most weather cards are made for four seasons. In the tropics the questions are d
 - **Flood risk** (opt-in, new in 1.9.0) – heavy rain and flood risk from the rain your gauge measured in the last 24 and 72 hours plus the forecast for the next 6 hours: *Ground saturated · 48 mm in 24 h · +20 mm next 6 h*. Levels follow common tropical daily rainfall classes (heavy from 35 mm, very heavy from 90 mm in 24 h). Without a rain gauge the tile shows the forecast part and says so.
 - **Run / work outside** (opt-in, new in 1.10.0) – the Wet Bulb Globe Temperature (WBGT) in the sun for every forecast hour, from air temperature, humidity, sunlight and wind (Liljegren model, the method behind most heat-stress services). Shows the current WBGT with a risk level for training and outdoor work and the next dry window without thunder below your limit, today or tomorrow: *27.4° · Caution · WBGT < 28°C: Tomorrow 06–09*.
 - **Indoor: mould and airing** (opt-in, new in 1.11.0) – add your rooms' temperature and humidity sensors and the card tells you whether to open the windows or keep them closed: it compares the dew point inside and outside (the real amount of water in the air) and how hot it feels, and looks ahead in the hourly forecast: *Open windows · open now until ~09:00* or, the tropical normal, *Keep windows closed · more humid outside · run AC / dehumidifier · airing window 05–08*. Each room shows its mould risk from how many of the last 24 hours its humidity stayed above 70 %.
+- **Air quality and haze** (opt-in, new in 1.12.0) – any AQI sensor (WAQI, IQAir / AirVisual, …) and / or a PM2.5 sensor: the tile shows the AQI or µg/m³ with its US EPA category and whether the air got better or worse in the last 3 hours. From *Unhealthy for sensitive groups* the best time outside and the run / work tile add a note, from *Unhealthy* they show no good window. In smoke or haze season (high PM2.5 and fog or poor visibility) it says *Haze · keep windows closed*, and the indoor tile keeps the windows closed too.
 - **Rain in the next hour** – with a minute-by-minute forecast (e.g. Pirate Weather minutely) the rain banner says when rain starts and how long it lasts, or when it stops: *Rain from approx. 15:40 · approx. 25 min*.
 
 **Official warnings**
@@ -254,6 +261,8 @@ radar_card:
 | `climate` | `auto` | Heat stress bands: `auto` (from latitude), `tropical`, `subtropical` or `temperate`. |
 | `indoor` | – | List of rooms, each with `name` (optional, default: the name of the humidity sensor), `temperature` and `humidity` (sensors, up to 8 rooms). Shows the *Indoor* tile with the airing advice and the mould risk per room. See [Indoor: mould and airing](#indoor-mould-and-airing). |
 | `indoor_mold_rh` | `70` | Relative humidity in % from which the hours count towards the mould risk. Hours 10 points above it (80 % by default) count as very humid. |
+| `air_quality` | – | Air quality index sensor (any AQI, read on the US EPA scale). Shows the *Air quality* tile and feeds the best time outside. See [Air quality and haze](#air-quality-and-haze). |
+| `pm25` | – | PM2.5 sensor in µg/m³ (mg/m³ is converted), turned into the US EPA AQI with the 2024 breakpoints. Can be used alone or together with `air_quality`. |
 | `units` | `auto` | Units shown on the card. `auto` uses the units of the main weather entity (your Home Assistant unit system, or what you set for that entity: °C/°F, km/h, m/s, mph or kn, hPa, mbar, inHg or mmHg, mm or in), distances in mi with an imperial length unit. `metric` shows °C, km/h, hPa, mm, km and m; `imperial` shows °F, mph, inHg, in, mi and ft. Weather entities and sensors are read in whatever unit they report (`temperature_unit` & co. or `unit_of_measurement`) and converted. The limits in the options (`best_max_feels`, `flood_heavy_mm`, `beach_max_wave`, `lightning_alert_km`, ...) stay metric. |
 | `tropical_mode` | `true` | Monsoon, tropical heat and cyclone conditions. |
 | `language` | `auto` | Language code, see below. `auto` uses your Home Assistant profile. |
@@ -488,6 +497,30 @@ When the windows should stay closed, the tile names the next *airing window* in 
 | **Low** | everything else |
 
 The limit of 70 % can be changed with `indoor_mold_rh` (80 % = limit + 10). Each room also shows its temperature, humidity, dew point and the hours above the limit. Sensors in °F are converted. It is a rule of thumb for airing and drying, not a building survey.
+
+### Air quality and haze
+
+```yaml
+air_quality: sensor.my_city_air_quality_index   # any AQI sensor, and / or
+pm25: sensor.outdoor_pm2_5                       # PM2.5 in µg/m³
+```
+
+The *Air quality* tile shows the AQI (or, with only `pm25`, the concentration in µg/m³ and the AQI computed from it) with the US EPA category and the change over the last 3 hours from the Home Assistant history (10 AQI points or more count as rising or falling). With both sensors the AQI is the headline, PM2.5 is shown below it and the worse of the two decides the category.
+
+| AQI | PM2.5 (µg/m³, US EPA 2024) | Category | Effect on the card |
+|---|---|---|---|
+| 0–50 | 0.0–9.0 | **Good** | – |
+| 51–100 | 9.1–35.4 | **Moderate** | – |
+| 101–150 | 35.5–55.4 | **Unhealthy for sensitive groups** | *Best time outside* and *Run / work outside* add *Air: sensitive groups limit time outside*; the indoor tile keeps the windows closed |
+| 151–200 | 55.5–125.4 | **Unhealthy** | no good window in *Best time outside* and *Run / work outside* (*Air unhealthy · no good window*) |
+| 201–300 | 125.5–225.4 | **Very unhealthy** | as above |
+| 301+ | 225.5 and more | **Hazardous** | as above |
+
+PM2.5 is converted with the breakpoints of the US EPA's 2024 revision of the Air Quality Index (40 CFR Part 58, Appendix G; [EPA fact sheet, February 2024](https://www.epa.gov/system/files/documents/2024-02/pm-naaqs-air-quality-index-fact-sheet.pdf)): the concentration is truncated to one decimal and interpolated linearly inside its band. The EPA uses 24-hour means for the official index; the card uses the current reading, as most AQI apps do for the "now" value. An AQI sensor is used as it reports – national indices on other scales (e.g. the Chinese AQI or the European CAQI) will be put into the US bands, so pick the US AQI where your integration offers it. Note: the *PM2.5* sensor of the WAQI integration reports the PM2.5 sub-index (an AQI value), not µg/m³ – use it as `air_quality`, not as `pm25`.
+
+**Haze note** – when PM2.5 is in *Unhealthy for sensitive groups* or worse (with only an AQI sensor: an AQI of 101 or more) and the weather entity reports fog or haze or a visibility of 5 km or less, the tile adds *Haze · keep windows closed*, the typical picture of the burning season. The indoor tile then advises to keep the windows closed whatever the dew point says.
+
+The sensor reading describes the air now; the card does not forecast air quality, so while the air is unhealthy it shows no window at all instead of guessing when it clears. It is a guide, not a health warning – follow your local authority's advice.
 
 ### Photorealistic pack
 
