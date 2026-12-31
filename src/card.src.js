@@ -4,7 +4,7 @@
  * A weather card built for the tropics: monsoon, heat, cyclones, thunderstorms,
  * tides and what the weather means for your day. MIT License.
  */
-const TWC_VERSION = "1.12.0";
+const TWC_VERSION = "1.13.0";
 
 /*__I18N__*/
 let LANG = "en";
@@ -178,6 +178,38 @@ function pm25Aqi(c) {
 }
 // index into AQI_BANDS, null when there is no usable value
 function aqiLevel(v) { return v === null || v === undefined || !Number.isFinite(v) || v < 0 ? null : AQI_BANDS.findIndex((b) => v <= b[0]); }
+
+// ---------- sun protection ----------
+// Minimal erythema dose per Fitzpatrick skin type I-VI in J/m2 (erythemally weighted; 100 J/m2 = 1 SED).
+// Values from the lower part of the published ranges (I 150-300, II 250-400, III 300-500, IV 400-600, V 600-900,
+// VI 900-1500 J/m2), type II = 250 J/m2 as given by the German Federal Office for Radiation Protection (BfS).
+const SKIN_MED = [200, 250, 350, 450, 600, 1000];
+const SKIN_ROMAN = ["I", "II", "III", "IV", "V", "VI"];
+// UV index = 40 m2/W x erythemal irradiance (WHO), so 1 UVI = 0.025 W/m2. Minutes until the skin type's MED
+// is reached on unprotected skin; null when there is no usable UV value or no real sunburn risk (UV below 0.5).
+function burnMinutes(uvi, skin) {
+  const med = SKIN_MED[(skin | 0) - 1];
+  if (!med || uvi === null || uvi === undefined || !Number.isFinite(uvi) || uvi < 0.5) return null;
+  return med / (uvi * 0.025 * 60);
+}
+// UV of the hourly forecast against the protection threshold (UV 3): rows [{t, uv}] from now on.
+// Returns null without UV values, else {day: "today" | "tomorrow", from, until, nowIn, low}
+// from / until = start of the first and end of the last hour at or above the threshold on that day.
+function uvSafeTimes(rows, now, dayKey, limit = 3) {
+  const withUv = rows.filter((r) => r.uv !== null && r.uv !== undefined && Number.isFinite(r.uv));
+  if (!withUv.length) return null;
+  const today = dayKey(now);
+  const pick = (day) => withUv.filter((r) => (day === "today" ? dayKey(r.t) === today : dayKey(r.t) !== today) && r.uv >= limit);
+  for (const day of ["today", "tomorrow"]) {
+    const hi = pick(day);
+    if (day === "tomorrow" && !withUv.some((r) => dayKey(r.t) !== today)) break;
+    if (hi.length) {
+      const nx = hi.filter((r, i) => i === 0 || dayKey(r.t) === dayKey(hi[0].t));
+      return { day, from: nx[0].t, until: nx[nx.length - 1].t + 3600000, nowIn: nx[0].t <= now, low: false };
+    }
+  }
+  return { day: "today", from: null, until: null, nowIn: false, low: true };
+}
 // ---------- units ----------
 // Everything the card computes with is metric: °C, km/h, hPa, mm (rain rates mm/h), km, m.
 // Values are converted on the way in from the unit the entity reports (unit_of_measurement, or the
@@ -438,6 +470,8 @@ const TWC_DEFAULTS = {
   indoor_mold_rh: 70,
   air_quality: null,
   pm25: null,
+  sun_protection: false,
+  skin_type: 2,
 };
 
 class TropicalWeatherCard extends HTMLElement {
@@ -494,6 +528,9 @@ class TropicalWeatherCard extends HTMLElement {
     const um = String(this._config.units == null ? "auto" : this._config.units).toLowerCase();
     if (!["auto", "metric", "imperial"].includes(um)) throw new Error("units: use auto, metric or imperial");
     this._config.units = um;
+    const sk = num(this._config.skin_type);
+    if (sk === null || sk < 1 || sk > 6 || sk !== Math.round(sk)) throw new Error("skin_type: use a Fitzpatrick skin type from 1 to 6");
+    this._config.skin_type = sk;
     this._lastKey = "";
   }
 
@@ -1085,7 +1122,10 @@ class TropicalWeatherCard extends HTMLElement {
     // 8) air quality (opt-in): AQI and / or PM2.5 sensor, US EPA category, 3 h trend, haze note
     if (air) tiles.push(this._airTile(air));
 
-    const cls = ["", "", "", "", "", " five", " six", " seven", " eight"][tiles.length] || "";
+    // 9) sun protection (opt-in): minutes to sunburn for the skin type, UV-safe times, reapply note
+    if (this._config.sun_protection) tiles.push(this._sunTile(rows, a, dayKey));
+
+    const cls = ["", "", "", "", "", " five", " six", " seven", " eight", " nine"][tiles.length] || "";
     return `<div class="tiles ins-row${cls}">${tiles.join("")}</div>`;
   }
 
@@ -1292,6 +1332,40 @@ class TropicalWeatherCard extends HTMLElement {
     const tip = band ? ` title="${esc(T(band[1]))}"` : "";
     return `<div class="tile ins air"${tip}><span class="tl">${T("air")}</span><img class="tic" src="${TILE_ICONS.air || TILE_ICONS.best}" alt=""><b class="sm" style="color:${col}">${head}</b><span class="ts">${band ? T(band[1]) : "&nbsp;"}</span>`
       + `${lines.length ? `<span class="ts dgl">${lines.join(" · ")}</span>` : ""}${a.haze ? `<span class="ts dgl aqh">${T("aq_haze")}</span>` : ""}</div>`;
+  }
+
+  // ---------- sun protection ----------
+  // UV now: the weather entity's uv_index, else the current forecast hour; null when neither reports UV
+  _sunTile(rows, a, dayKey) {
+    const now = Date.now(), skin = this._config.skin_type;
+    const cur = rows.find((r) => r.t <= now && now < r.t + 3600000);
+    const ua = num(a.uv_index);
+    const uvNow = ua !== null && ua >= 0 && ua <= 25 ? ua : cur && cur.uv !== null && cur.uv >= 0 && cur.uv <= 25 ? cur.uv : null;
+    const fc = uvSafeTimes(rows.filter((r) => r.uv === null || (r.uv >= 0 && r.uv <= 25)), now, dayKey);
+    const st = { s: SKIN_ROMAN[skin - 1] };
+    const tip = ` title="${esc(T("sp_tip", st))}"`;
+    const ic = `<img class="tic" src="${TILE_ICONS.sun || TILE_ICONS.best}" alt="">`;
+    if (uvNow === null && !fc) return `<div class="tile ins sun"${tip}><span class="tl">${T("sp_title")}</span>${ic}<b class="sm" style="color:#888">–</b><span class="ts">${T("sp_no_uv")}</span></div>`;
+    const m = burnMinutes(uvNow, skin);
+    const lvl = uvLevel(uvNow);
+    let head, sub;
+    if (uvNow === null) { head = "–"; sub = T("sp_no_now"); }
+    else if (m === null) { head = T("sp_none"); sub = T("sp_uvskin", { u: uvNow.toFixed(1), s: st.s }); }
+    else {
+      const d = m > 300 ? "> " + T("sp_hrs", { h: 5 }) : m >= 90 ? "≈ " + T("sp_hrs", { h: (Math.round(m / 30) / 2).toFixed(1) }) : "≈ " + T("sp_min", { m: Math.max(1, Math.round(m)) });
+      head = d; sub = `${T("sp_burn", st)} · UV ${uvNow.toFixed(1)}`;
+    }
+    let safe;
+    if (!fc) safe = T("sp_no_fc");
+    else if (fc.low) safe = T("sp_low");
+    else {
+      const pre = fc.day === "tomorrow" ? `${String(T("tomorrow")).charAt(0).toUpperCase() + String(T("tomorrow")).slice(1)}: ` : "";
+      const b = this._fmtTime(new Date(fc.until));
+      safe = pre + (fc.nowIn ? T("sp_after", { b }) : T("sp_safe", { a: this._fmtTime(new Date(fc.from)), b }));
+    }
+    const needs = (uvNow !== null && uvNow >= 3) || (fc && !fc.low && fc.day === "today");
+    return `<div class="tile ins sun"${tip}><span class="tl">${T("sp_title")}</span>${ic}<b class="sm" style="color:${uvNow === null ? "#888" : m === null ? "#4caf50" : lvl.c}">${head}</b><span class="ts">${sub}</span>`
+      + `<span class="ts dgl">${safe}</span>${needs ? `<span class="ts dgl spr">${T("sp_reapply")}</span>` : ""}</div>`;
   }
 
   // ---------- heavy rain / flood risk ----------
@@ -2159,6 +2233,8 @@ TropicalWeatherCard.styles = `
   .ins-row.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .ins-row.six { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .ins-row.seven, .ins-row.eight { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ins-row.nine { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tile .spr { color: #ffd54f; }
   .ins-row.seven .tile:last-child { grid-column: span 2; }
   .rain b.nc { font-weight: 600; }
   .tile.ins { position: relative; }
@@ -2175,7 +2251,7 @@ TropicalWeatherCard.styles = `
   .room .rm b { font-size: 11.5px; font-weight: 600; }
   @container (max-width: 660px) { .ins-row.five { grid-template-columns: repeat(3, minmax(0, 1fr)); } .ins-row.five .tile:last-child { grid-column: span 2; } }
   @container (max-width: 660px) { .ins-row.seven, .ins-row.eight { grid-template-columns: repeat(3, minmax(0, 1fr)); } .ins-row.seven .tile:last-child { grid-column: span 3; } .ins-row.eight .tile:last-child { grid-column: span 2; } }
-  @container (max-width: 520px) { .ins-row, .ins-row.five, .ins-row.six, .ins-row.seven, .ins-row.eight { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ins-row.seven .tile:last-child { grid-column: span 2; } .ins-row.eight .tile:last-child { grid-column: auto; } }
+  @container (max-width: 520px) { .ins-row, .ins-row.five, .ins-row.six, .ins-row.seven, .ins-row.eight, .ins-row.nine { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ins-row.seven .tile:last-child, .ins-row.nine .tile:last-child { grid-column: span 2; } .ins-row.eight .tile:last-child { grid-column: auto; } }
   .content > :first-child { margin-top: -18px; position: relative; z-index: 2; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); background-color: rgba(20,24,32,.72); }
   .rng { display: flex; align-items: center; gap: 6px; justify-content: flex-end; font-size: 12px; margin-top: 3px; }
   .rng span { opacity: .95; }
@@ -2419,6 +2495,8 @@ class TropicalWeatherCardEditor extends HTMLElement {
         num("activity_max_wbgt", { min: 20, max: 35, step: 0.5, unit_of_measurement: "°C" }),
         this._entity("air_quality", ED_SENSOR),
         this._entity("pm25", ED_SENSOR),
+        bool("sun_protection"),
+        num("skin_type", { min: 1, max: 6, step: 1, mode: "slider" }),
       ]),
       sec("sec_indoor", "mdi:home-thermometer-outline", [
         ...this._roomFields(),
@@ -2524,7 +2602,7 @@ class TropicalWeatherCardEditor extends HTMLElement {
 
 const ED_FIELDS = ["weather", "name", "sources", "sun", "language", "climate", "units",
   "temperature", "humidity", "pressure", "pressure_trend", "elevation", "pressure_offset", "solar_radiation", "rain_rate", "illuminance", "illuminance_factor", "illuminance_max", "observed_condition", "wind_gust",
-  "insights", "best_max_feels", "best_max_uv", "breeding", "dengue", "beach", "waves", "beach_max_wave", "beach_max_uv", "nowcast", "flood", "flood_heavy_mm", "flood_very_heavy_mm", "activity", "activity_max_wbgt", "air_quality", "pm25",
+  "insights", "best_max_feels", "best_max_uv", "breeding", "dengue", "beach", "waves", "beach_max_wave", "beach_max_uv", "nowcast", "flood", "flood_heavy_mm", "flood_very_heavy_mm", "activity", "activity_max_wbgt", "air_quality", "pm25", "sun_protection", "skin_type",
   "indoor_mold_rh",
   "sea_temperature", "tide", "lightning_distance", "lightning_counter", "lightning_azimuth", "lightning_alert_km", "cyclone", "cyclone_alert_km",
   "alert_areas", "alert_min_severity", "alert_max_age",

@@ -8,7 +8,7 @@ Monsoon downpours · heat stress · thunderstorms · cyclones · tides · and wh
 <p align="center">
   <a href="https://github.com/hacs/integration"><img src="https://img.shields.io/badge/HACS-Default-41BDF5.svg" alt="HACS Default"></a>
   <img src="https://img.shields.io/badge/Home%20Assistant-2024.1%2B-03a9f4" alt="Home Assistant 2024.1+">
-  <a href="https://github.com/mb26-dev/ha-tropical-weather/releases"><img src="https://raw.githubusercontent.com/mb26-dev/ha-tropical-weather/main/.github/badge-release.svg?v=1.12.0" alt="Release v1.12.0"></a>
+  <a href="https://github.com/mb26-dev/ha-tropical-weather/releases"><img src="https://raw.githubusercontent.com/mb26-dev/ha-tropical-weather/main/.github/badge-release.svg?v=1.13.0" alt="Release v1.13.0"></a>
   <img src="https://img.shields.io/badge/languages-19-d4af37" alt="19 languages">
   <a href="https://ko-fi.com/mb26dev"><img src="https://img.shields.io/badge/Ko--fi-Buy%20me%20a%20coffee-FF5E5B?logo=ko-fi&logoColor=white" alt="Buy me a coffee on Ko-fi"></a>
 </p>
@@ -66,6 +66,12 @@ Most weather cards are made for four seasons. In the tropics the questions are d
   </tr>
   <tr>
     <td colspan="3" align="center">
+      <img src="https://raw.githubusercontent.com/mb26-dev/ha-tropical-weather/main/images/sun-protection.png" alt="Day planner with the sun protection tile" width="70%"><br>
+      <sub><b>Sun protection</b> – minutes to sunburn for your skin type at the current UV, the UV-safe times of the day and a reapply reminder (new in 1.13.0).</sub>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="3" align="center">
       <img src="https://raw.githubusercontent.com/mb26-dev/ha-tropical-weather/main/images/storm.jpg" alt="Thunderstorm approaching banner" width="70%"><br>
       <sub><b>Thunderstorm tracking</b> – the card follows the strikes and tells you when the storm will be overhead.</sub>
     </td>
@@ -92,6 +98,7 @@ Most weather cards are made for four seasons. In the tropics the questions are d
 - **Run / work outside** (opt-in, new in 1.10.0) – the Wet Bulb Globe Temperature (WBGT) in the sun for every forecast hour, from air temperature, humidity, sunlight and wind (Liljegren model, the method behind most heat-stress services). Shows the current WBGT with a risk level for training and outdoor work and the next dry window without thunder below your limit, today or tomorrow: *27.4° · Caution · WBGT < 28°C: Tomorrow 06–09*.
 - **Indoor: mould and airing** (opt-in, new in 1.11.0) – add your rooms' temperature and humidity sensors and the card tells you whether to open the windows or keep them closed: it compares the dew point inside and outside (the real amount of water in the air) and how hot it feels, and looks ahead in the hourly forecast: *Open windows · open now until ~09:00* or, the tropical normal, *Keep windows closed · more humid outside · run AC / dehumidifier · airing window 05–08*. Each room shows its mould risk from how many of the last 24 hours its humidity stayed above 70 %.
 - **Air quality and haze** (opt-in, new in 1.12.0) – any AQI sensor (WAQI, IQAir / AirVisual, …) and / or a PM2.5 sensor: the tile shows the AQI or µg/m³ with its US EPA category and whether the air got better or worse in the last 3 hours. From *Unhealthy for sensitive groups* the best time outside and the run / work tile add a note, from *Unhealthy* they show no good window. In smoke or haze season (high PM2.5 and fog or poor visibility) it says *Haze · keep windows closed*, and the indoor tile keeps the windows closed too.
+- **Sun protection** (opt-in, new in 1.13.0) – how many minutes until unprotected skin of your Fitzpatrick skin type burns at the current UV index, when the UV is below 3 today (*UV-safe before 09:00 · after 16:00*, from the hourly forecast) and a reminder to reapply sunscreen every 2 hours and after swimming. Without UV in the forecast the tile says so instead of guessing. An estimate, not medical advice.
 - **Rain in the next hour** – with a minute-by-minute forecast (e.g. Pirate Weather minutely) the rain banner says when rain starts and how long it lasts, or when it stops: *Rain from approx. 15:40 · approx. 25 min*.
 
 **Official warnings**
@@ -263,6 +270,8 @@ radar_card:
 | `indoor_mold_rh` | `70` | Relative humidity in % from which the hours count towards the mould risk. Hours 10 points above it (80 % by default) count as very humid. |
 | `air_quality` | – | Air quality index sensor (any AQI, read on the US EPA scale). Shows the *Air quality* tile and feeds the best time outside. See [Air quality and haze](#air-quality-and-haze). |
 | `pm25` | – | PM2.5 sensor in µg/m³ (mg/m³ is converted), turned into the US EPA AQI with the 2024 breakpoints. Can be used alone or together with `air_quality`. |
+| `sun_protection` | `false` | Shows the *Sun protection* tile: minutes to sunburn at the current UV, UV-safe times and a reapply note. See [Sun protection](#sun-protection). |
+| `skin_type` | `2` | Fitzpatrick skin type 1–6 used for the minutes to sunburn (1 always burns, 2 burns easily, 3 sometimes, 4 rarely, 5 very rarely, 6 never). |
 | `units` | `auto` | Units shown on the card. `auto` uses the units of the main weather entity (your Home Assistant unit system, or what you set for that entity: °C/°F, km/h, m/s, mph or kn, hPa, mbar, inHg or mmHg, mm or in), distances in mi with an imperial length unit. `metric` shows °C, km/h, hPa, mm, km and m; `imperial` shows °F, mph, inHg, in, mi and ft. Weather entities and sensors are read in whatever unit they report (`temperature_unit` & co. or `unit_of_measurement`) and converted. The limits in the options (`best_max_feels`, `flood_heavy_mm`, `beach_max_wave`, `lightning_alert_km`, ...) stay metric. |
 | `tropical_mode` | `true` | Monsoon, tropical heat and cyclone conditions. |
 | `language` | `auto` | Language code, see below. `auto` uses your Home Assistant profile. |
@@ -521,6 +530,32 @@ PM2.5 is converted with the breakpoints of the US EPA's 2024 revision of the Air
 **Haze note** – when PM2.5 is in *Unhealthy for sensitive groups* or worse (with only an AQI sensor: an AQI of 101 or more) and the weather entity reports fog or haze or a visibility of 5 km or less, the tile adds *Haze · keep windows closed*, the typical picture of the burning season. The indoor tile then advises to keep the windows closed whatever the dew point says.
 
 The sensor reading describes the air now; the card does not forecast air quality, so while the air is unhealthy it shows no window at all instead of guessing when it clears. It is a guide, not a health warning – follow your local authority's advice.
+
+### Sun protection
+
+```yaml
+sun_protection: true
+skin_type: 2   # Fitzpatrick 1–6, default 2
+```
+
+The *Sun protection* tile needs a UV index: the `uv_index` of the weather entity for "now" (else the current forecast hour) and the `uv_index` of the hourly forecast for the times. Many weather integrations provide it, not all do. Without any UV value the tile shows *No UV in the forecast* instead of guessing.
+
+- **Minutes to sunburn** = MED ÷ (UV index × 0.025 W/m² × 60 s). The UV index is defined as 40 × the erythemally weighted irradiance in W/m², so one UV index point is 0.025 W/m² ([WHO, Global Solar UV Index: A Practical Guide, 2002](https://www.who.int/publications/i/item/9241590076)). The MED (minimal erythema dose) is the dose that just reddens unprotected skin:
+
+| Skin type (Fitzpatrick) | | MED used (J/m²) | Published range (J/m²) | Example: UV 8 |
+|---|---|---|---|---|
+| 1 | always burns, never tans | 200 | 150–300 | ≈ 17 min |
+| 2 | burns easily, tans little | 250 | 250–400 | ≈ 21 min |
+| 3 | sometimes burns, tans gradually | 350 | 300–500 | ≈ 29 min |
+| 4 | rarely burns, tans easily | 450 | 400–600 | ≈ 38 min |
+| 5 | very rarely burns | 600 | 600–900 | ≈ 50 min |
+| 6 | never burns | 1000 | 900–1500 | ≈ 83 min |
+
+  The ranges are the MED values per skin type in [D'Orazio et al., *UV Radiation and the Skin*, Int. J. Mol. Sci. 2013, 14, 12222](https://doi.org/10.3390/ijms140612222) (Table 1, mJ/cm² × 10); the card uses the lower, cautious end, and 250 J/m² for type 2 as given by the [German Federal Office for Radiation Protection (BfS)](https://www.bfs.de/EN/topics/opt/uv/effect/acute/skin.html), which also names about 20 minutes at UV 8 for that skin type – the same as the formula. Below UV 0.5 the tile shows *No sunburn risk*; more than 5 hours is shown as *> 5 h*.
+- **UV-safe before / after** – the first and the last forecast hour of today with a UV index of 3 or more (from 3 on, the WHO recommends sun protection; the same limit as `best_max_uv` in *Best time outside*). While that period has begun it shows *UV-safe after …*; in the evening the times for tomorrow. On days where the UV stays below 3 it says so.
+- **Reapply** – a short reminder to reapply sunscreen every 2 hours and after swimming or sweating, shown while UV protection is needed today.
+
+The numbers are a rough estimate for unprotected skin in the open: shade, clouds passing by, reflection from water and sand, altitude, medication and your own skin change the real time a lot. It is not medical advice – sunscreen does not make longer exposure safe, and children and sensitive skin need more care.
 
 ### Photorealistic pack
 
