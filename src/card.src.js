@@ -375,6 +375,30 @@ const NIGHT_BG = { sunny: "clear-night", partlycloudy: "partlycloudy-night", clo
 // night variants added in 1.5.2: a custom asset pack may not have them, so the day image stays as fallback
 const NIGHT_FALLBACK = { "partlycloudy-night": "partlycloudy", "cloudy-night": "cloudy" };
 function nightIcon(key, night) { return night && NIGHT_ICON[key] ? NIGHT_ICON[key] : key; }
+// Intl formatters are expensive to create (a render formats well over a thousand time stamps): one per locale and options
+const DTF = new Map();
+function dtf(locale, opts) {
+  const k = locale + "|" + JSON.stringify(opts);
+  let f = DTF.get(k);
+  if (!f) { f = new Intl.DateTimeFormat(locale, opts); DTF.set(k, f); }
+  return f;
+}
+
+// last forecast per Home Assistant connection, weather entity and type: shown at once when the card is opened
+// again, until the new subscription delivers; only from the same local day (the daily list starts with today) and never
+// older than FC_KEEP
+const FC_CACHE = new WeakMap();
+const FC_KEEP = 2 * 3600000;
+function fcGet(conn, id, type, day) {
+  const m = FC_CACHE.get(conn), e = m && m.get(type + "|" + id);
+  return e && e.day === day && Date.now() - e.at < FC_KEEP ? e.f : null;
+}
+function fcSet(conn, id, type, day, f) {
+  let m = FC_CACHE.get(conn);
+  if (!m) FC_CACHE.set(conn, (m = new Map()));
+  if (f) m.set(type + "|" + id, { at: Date.now(), day, f }); else m.delete(type + "|" + id);
+}
+
 function nightBg(key, night) { return night && NIGHT_BG[key] ? NIGHT_BG[key] : key; }
 
 // Hero backgrounds (animated SVG scenes), one per resolved weather key
@@ -545,19 +569,29 @@ class TropicalWeatherCard extends HTMLElement {
     if (this._radarEl) this._radarEl.hass = hass;
     this._trackLightning(first);
     const key = ids.map((id) => { const s = hass.states[id]; return s ? s.last_updated + s.state : "x"; }).join("|");
-    if (key !== this._lastKey) { this._lastKey = key; this._render(); }
+    if (key !== this._lastKey) { this._lastKey = key; this._queueRender(); }
+  }
+
+  // several forecasts, sensors and histories arrive within a few milliseconds: one render per frame for all of
+  // them, and none while the view is closed (connectedCallback catches up)
+  _queueRender() {
+    if (this._raf || !this.isConnected) return;
+    this._raf = requestAnimationFrame(() => { this._raf = 0; this._render(); });
   }
 
   connectedCallback() {
     if (this._hass && !this._subs.length) this._subscribe();
+    this._queueRender();
     this._tick = setInterval(() => this._render(), 60000);
   }
   disconnectedCallback() {
     clearInterval(this._tick);
+    if (this._raf) { cancelAnimationFrame(this._raf); this._raf = 0; }
     this._unsubscribe();
   }
 
   async _unsubscribe() {
+    this._subGen = (this._subGen || 0) + 1;
     const subs = this._subs; this._subs = [];
     for (const p of subs) { try { const u = await p; if (u) u(); } catch (e) { /* ignore */ } }
   }
@@ -569,21 +603,29 @@ class TropicalWeatherCard extends HTMLElement {
     this._unsubscribe();
     const wid = this._activeWeather();
     this._subscribedTo = this._subKey();
-    this._hourly = null; this._daily = null; this._srcHourly = {};
+    const conn = this._hass.connection, gen = this._subGen;
+    const last = (id, type) => (["unavailable", "unknown"].includes((this._state(id) || {}).state) ? null : fcGet(conn, id, type, this._dayKey(new Date(Date.now()))));
+    this._hourly = last(wid, "hourly"); this._daily = last(wid, "daily"); this._srcHourly = {};
     // forecasts arrive in the units of their weather entity: converted to metric right away
-    const sub = (id, type, cb) => this._hass.connection.subscribeMessage((ev) => {
-      const st = this._hass.states[id], units = st && st.attributes;
-      cb((Array.isArray(ev.forecast) ? ev.forecast : []).map((x) => wxMetric(x, units)));
-      this._render();
-    },
-      { type: "weather/subscribe_forecast", forecast_type: type, entity_id: id });
-    this._subs.push(sub(wid, "hourly", (f) => { this._hourly = f; }).catch(() => null));
-    this._subs.push(sub(wid, "daily", (f) => { this._daily = f; }).catch(() => null));
+    const sub = (id, type, cb) => {
+      this._subs.push(conn.subscribeMessage((ev) => {
+        if (gen !== this._subGen) return; // late answer of a subscription that was replaced
+        const st = this._hass.states[id], units = st && st.attributes;
+        const f = (Array.isArray(ev.forecast) ? ev.forecast : []).map((x) => wxMetric(x, units));
+        fcSet(conn, id, type, this._dayKey(new Date(Date.now())), f);
+        cb(f);
+        this._queueRender();
+      }, { type: "weather/subscribe_forecast", forecast_type: type, entity_id: id }).catch(() => { fcSet(conn, id, type, "", null); if (gen === this._subGen) { cb(null); this._queueRender(); } return null; }));
+    };
+    sub(wid, "hourly", (f) => { this._hourly = f; });
+    sub(wid, "daily", (f) => { this._daily = f; });
     // hourly forecasts of the other sources: the rain outlook asks all models, not only the main one
     if (this._config.rain_consensus !== false) {
       for (const id of this._config.sources) {
         if (id === wid || !this._hass.states[id]) continue;
-        this._subs.push(sub(id, "hourly", (f) => { this._srcHourly[id] = f; }).catch(() => null));
+        const old = last(id, "hourly");
+        if (old) this._srcHourly[id] = old;
+        sub(id, "hourly", (f) => { if (f) this._srcHourly[id] = f; else delete this._srcHourly[id]; });
       }
     }
   }
@@ -660,7 +702,7 @@ class TropicalWeatherCard extends HTMLElement {
           const rows = Array.isArray(res) && Array.isArray(res[0]) ? res[0] : [];
           entry.pts = rows.map((r) => ({ t: Date.parse(r.last_changed || r.last_updated), v: num(r.state) })).filter((p) => p.v !== null);
           entry.busy = false;
-          this._render();
+          this._queueRender();
         })
         .catch(() => { entry.busy = false; entry.pts = entry.pts || []; });
     }
@@ -853,12 +895,12 @@ class TropicalWeatherCard extends HTMLElement {
     return `<img class="wxi" src="${esc(this._iconUrl(name))}" width="${size}" height="${size}" alt=""${fb}>`;
   }
   _tz() { return (this._hass && this._hass.config && this._hass.config.time_zone) || undefined; }
-  _fmtTime(d) { return new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: this._tz() }).format(d); }
-  _fmtHour(d) { return new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: this._tz() }).format(d).replace(/\D/g, "") + ":00"; }
+  _fmtTime(d) { return dtf("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: this._tz() }).format(d); }
+  _fmtHour(d) { return dtf("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: this._tz() }).format(d).replace(/\D/g, "") + ":00"; }
   _dayName(d) {
     const loc = (INTL_LOCALE[LANG] || LANG) + "-u-nu-latn";
-    try { return new Intl.DateTimeFormat(loc, { weekday: "short", timeZone: this._tz() }).format(d).replace(/\.$/, ""); }
-    catch (e) { return new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: this._tz() }).format(d); }
+    try { return dtf(loc, { weekday: "short", timeZone: this._tz() }).format(d).replace(/\.$/, ""); }
+    catch (e) { return dtf("en-US", { weekday: "short", timeZone: this._tz() }).format(d); }
   }
   _lang() {
     const c = this._config.language;
@@ -977,7 +1019,7 @@ class TropicalWeatherCard extends HTMLElement {
           const pts = (r[id] || []).map((x) => ({ t: (x.lu || x.lc) * 1000, d: toMetric("dist", x.s, lu) })).filter((x) => x.d !== null);
           const seen = new Set(this._lhist.map((x) => x.t));
           this._lhist = [...pts.filter((x) => !seen.has(x.t)), ...this._lhist].sort((a, b) => a.t - b.t);
-          this._lastKey = ""; this._render();
+          this._queueRender();
         }).catch(() => null);
     }
     const s = this._hass.states[id];
@@ -1012,7 +1054,7 @@ class TropicalWeatherCard extends HTMLElement {
     return (this._hourly || []).filter((x) => Date.parse(x.datetime) + 3600000 > now).slice(0, hours);
   }
   _geo() { const c = this._hass.config || {}; return { lat: num(c.latitude) ?? 0, lon: num(c.longitude) ?? 0 }; }
-  _hh(t) { return new Intl.DateTimeFormat("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: this._tz() }).format(new Date(t)).replace(/\D/g, ""); }
+  _hh(t) { return dtf("en-GB", { hour: "2-digit", hourCycle: "h23", timeZone: this._tz() }).format(new Date(t)).replace(/\D/g, ""); }
   _localHour(t) { return parseInt(this._hh(t), 10); }
 
   _insights(temp, ws) {
@@ -1052,7 +1094,7 @@ class TropicalWeatherCard extends HTMLElement {
       const w = wins[wins.length - 1];
       if (w && r.t - w.end <= 3600000) w.end = r.t; else wins.push({ start: r.t, end: r.t });
     }
-    const dayKey = (t) => new Intl.DateTimeFormat("en-CA", { timeZone: this._tz() }).format(new Date(t));
+    const dayKey = (t) => dtf("en-CA", { timeZone: this._tz() }).format(new Date(t));
     const today = dayKey(Date.now());
     const cap = (x) => String(x).charAt(0).toUpperCase() + String(x).slice(1);
     const dayOf = (w) => cap(dayKey(w.start) === today ? T("today") : T("tomorrow"));
@@ -1151,7 +1193,7 @@ class TropicalWeatherCard extends HTMLElement {
         entry.res = res;
       })
       .catch(() => { entry.res = entry.res || {}; })
-      .finally(() => { entry.busy = false; entry.at = Date.now(); if (this._ih === entry) this._render(); });
+      .finally(() => { entry.busy = false; entry.at = Date.now(); if (this._ih === entry) this._queueRender(); });
     return entry.res;
   }
 
@@ -1382,7 +1424,7 @@ class TropicalWeatherCard extends HTMLElement {
     this._loadRain(id)
       .then((res) => { entry.res = res; })
       .catch(() => { entry.res = entry.res || { pieces: [] }; })
-      .finally(() => { entry.busy = false; entry.at = Date.now(); if (this._rh === entry) this._render(); });
+      .finally(() => { entry.busy = false; entry.at = Date.now(); if (this._rh === entry) this._queueRender(); });
     return entry.res;
   }
 
@@ -1482,7 +1524,7 @@ class TropicalWeatherCard extends HTMLElement {
     if (i < 0) return "&nbsp;";
     let j = i;
     while (j + 1 < rows.length && act[j + 1] >= 0.9) j++;
-    const ymd = (t) => new Intl.DateTimeFormat("en-CA", { timeZone: this._tz() }).format(new Date(t));
+    const ymd = (t) => dtf("en-CA", { timeZone: this._tz() }).format(new Date(t));
     const day = ymd(rows[i].t) !== ymd(now) ? `${T("tomorrow")} ` : "";
     return T("next_peak", { t: trusted(`${day}${this._hh(rows[i].t)}–${this._hh(rows[j].t + 3600000)}`) });
   }
@@ -1498,16 +1540,21 @@ class TropicalWeatherCard extends HTMLElement {
   // ---- official weather warnings -------------------------------------------------
   // alerts: list of entity ids; the word "auto" adds every CAP alert sensor
   // (an entity with "severity" plus "geocodes" or "identifier", e.g. the CAP Alerts integration)
+  // looking through all entities is slow and hass changes several times a second: a new look every 10 s is enough
+  _autoAlertIds() {
+    const c = this._aids, now = Date.now();
+    if (c && now - c.at >= 0 && now - c.at < 10000) return c.ids;
+    const ids = Object.entries(this._hass.states).filter(([, st]) => { const at = st.attributes; return at && at.severity !== undefined && (at.geocodes !== undefined || at.identifier !== undefined); }).map(([id]) => id);
+    this._aids = { at: now, ids };
+    return ids;
+  }
   _alertIds() {
     const c = this._config;
     if (!c.alerts || !c.alerts.length || !this._hass) return [];
     const out = [];
     for (const a of c.alerts) {
       if (a === "auto") {
-        for (const [id, st] of Object.entries(this._hass.states)) {
-          const at = st.attributes;
-          if (at && at.severity !== undefined && (at.geocodes !== undefined || at.identifier !== undefined) && !out.includes(id)) out.push(id);
-        }
+        for (const id of this._autoAlertIds()) if (!out.includes(id)) out.push(id);
       } else if (!out.includes(a)) out.push(a);
     }
     return out;
@@ -1569,7 +1616,7 @@ class TropicalWeatherCard extends HTMLElement {
     const sameDay = this._dayKey(d) === this._dayKey(new Date());
     return (sameDay ? "" : this._dayName(d) + " ") + this._fmtTime(d);
   }
-  _dayKey(d) { return new Intl.DateTimeFormat("en-CA", { timeZone: this._tz() }).format(d); }
+  _dayKey(d) { return dtf("en-CA", { timeZone: this._tz() }).format(d); }
 
   _alertBanner() {
     const all = this._alerts();
@@ -1647,11 +1694,24 @@ class TropicalWeatherCard extends HTMLElement {
     return { frac, up, rise: up ? rise : nr, set: up ? set : ns, elev: num(s.attributes.elevation) };
   }
 
+  // hours of the main forecast grouped by local day, once per forecast
+  _hoursByDay() {
+    const h = this._hourly, tz = this._tz();
+    if (this._hbd && this._hbd.h === h && this._hbd.tz === tz) return this._hbd.m;
+    const m = new Map();
+    for (const x of h || []) {
+      const t = new Date(Date.parse(x.datetime));
+      if (isNaN(t)) continue;
+      const k = this._dayKey(t);
+      if (m.has(k)) m.get(k).push(x); else m.set(k, [x]);
+    }
+    this._hbd = { h, tz, m };
+    return m;
+  }
+
   _dayIcon(day) {
     // daily icon from real hourly data of that local day (max rain rate, max feels-like)
-    const key = (t) => new Intl.DateTimeFormat("en-CA", { timeZone: this._tz() }).format(new Date(t));
-    const k = key(Date.parse(day.datetime));
-    const hrs = (this._hourly || []).filter((h) => key(Date.parse(h.datetime)) === k);
+    const hrs = this._hoursByDay().get(this._dayKey(new Date(Date.parse(day.datetime)))) || [];
     const rate = hrs.length ? Math.max(...hrs.map((h) => num(h.precipitation) || 0)) : 0;
     // beyond the hourly horizon the daily feels-like maximum (Pirate Weather 1.10+) is used
     const feels = hrs.length ? Math.max(...hrs.map((h) => num(h.apparent_temperature) || 0)) : (num(day.apparent_temperature) || 0);
@@ -2011,6 +2071,7 @@ class TropicalWeatherCard extends HTMLElement {
 
   // ---------- Render ----------
   _render() {
+    if (this._raf) { cancelAnimationFrame(this._raf); this._raf = 0; }
     if (!this._hass || !this._config) return;
     LANG = this._lang();
     const c = this._config;
